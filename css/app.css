@@ -128,3 +128,6 @@ button.act { font: inherit; font-weight: 700; } #bankform { margin-top: 14px; } 
 .tabs button { flex: 1 1 auto; padding: 0 6px; font-size: 15px; white-space: nowrap; }
 button.notice { display: block; width: 100%; border-width: 0 0 0 6px; border-color: #6a4468; color: var(--ink); font: inherit; text-align: left; cursor: pointer; } .notice .tag.bad { background: #fbe3de; color: #7d1a11; } .notice .tag.now { background: #d5e8e4; color: #184a43; }
 .person details { margin-top: 10px; } .person details summary { display: list-item; min-height: 0; padding: 12px 0; }
+
+#bank .big { margin: 0 0 10px; } #bank .big span { font-weight: 600; } #bank .note { margin: 0 0 10px; } #bank .money { margin-top: 14px; }
+#dates:not(:empty) { margin-bottom: 18px; } #dates .acts { margin-top: 0; } #count p { margin: 12px 0 0; }

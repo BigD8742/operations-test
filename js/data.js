@@ -1,8 +1,12 @@
 // Where the app keeps its records. For now only practice mode: made-up numbers, saved in this browser alone.
 // The screens only use these functions, so the shared database can take their place later without changing the screens.
-import { plusMonths } from './ui.js?v=36';
+import { plusMonths, dayOf } from './ui.js?v=58';
+import { clean } from './cash.js?v=58';
 const KEY = 'ops_practice';
-const MADE_UP = { targets: { d20: 10, d10: 10, d5: 20, d1: 50, qtrs: 4, dimes: 2, nkls: 2, pennies: 2 }, counts: [], requests: [], notices: [], events: { events: [], updated: null }, forms: [], leases: [], upkeep: [
+const MADE_UP = { targets: { d20: 10, d10: 10, d5: 20, d1: 50, qtrs: 4, dimes: 2, nkls: 2, pennies: 2 }, counts: [], requests: [], notices: [], events: { events: [], updated: null }, forms: [], leases: [], closes: [], slips: [], closing: {   // made-up standards; the owner types the real ones in Setup
+  stations: [{ id: 1, name: 'POS 1', backup: true, standard: { 5000: 1, 2000: 5, 1000: 5, 500: 5, 100: 20 } }, { id: 2, name: 'POS 2', standard: { 5000: 1, 2000: 10, 1000: 5, 500: 10, 100: 30 } }, { id: 3, name: 'POS 3', standard: { 5000: 1, 2000: 10, 1000: 5, 500: 10, 100: 30 } }],
+  bills: [5000, 2000, 1000, 500, 100], safe: [10000, 5000, 2000, 1000, 500, 100],
+  coins: [{ name: 'Quarters', cents: 25, roll: 1000 }, { name: 'Dimes', cents: 10, roll: 500 }, { name: 'Nickels', cents: 5, roll: 200 }, { name: 'Pennies', cents: 1, roll: 50 }] }, upkeep: [
   { id: 1, active: true, name: 'Change light bulbs', every: 3, notes: '', who: '', next: '2027-03-27', plan: '', log: [{ id: 1, date: '2026-12-27', by: 'Owner', notes: '28 bulbs changed' }] },
   { id: 2, active: true, name: 'HVAC service', every: 3, notes: '', who: 'Sample HVAC Company', next: '', plan: '', log: [] }], items: [
   ...['Cleaning wipes', 'Clothing hangers', 'Hand sanitizer', 'Paper towels', 'Pens and markers', 'Price tags and labels', 'Rubber bands', 'Shopping bags, large', 'Shopping bags, small', 'Tape', 'Tissue paper', 'Trash bags'].map((name, i) => ({ id: i + 1, active: true, name, source: ['Sample Store A', 'Sample Store B', ''][i % 3], link: i % 3 ? '' : 'https://example.com/', lead: i % 3 ? '' : '1 to 3 days', notes: '' })),
@@ -148,4 +152,76 @@ export async function saveLease(l) {   // removed ones are only marked
   const d = read(), i = d.leases.findIndex(x => x.id === l.id);
   if (i >= 0) d.leases[i] = l; else d.leases.push({ ...l, id: Math.max(0, ...d.leases.map(x => x.id)) + 1 });
   write(d);
+}
+
+// The closing count's settings: stations, bills, coins, what a roll is worth, and each register's standard
+export async function getClosing() { return read().closing; }
+export async function saveStandards(by) {
+  if (!me.admin) throw new Error('Only an admin can change the register standards.');
+  const d = read(); d.closing.stations.forEach(s => { if (by[s.id]) s.standard = by[s.id]; }); write(d);
+}
+
+// Finished closings, one per day. Saving a day again keeps the earlier version with who and when, and each keeps the settings it was counted with.
+export async function getCloses() {
+  if (!me.admin) throw new Error('Only an admin can see the closings in the app.');
+  const d = read(); return liveCloses(d).sort((a, b) => b.date.localeCompare(a.date)).map(c => ({ ...c, slip: d.slips.find(x => x.date === c.date) ?? null, v: { ...safeBoxes(safeOf(d, c.date)), ...c.v } }));
+}
+// For the store laptop, where anyone closing or opening may look at any day (owner, 2026-12-31)
+// done: false means it was only saved automatically and nobody pressed Save closing. Older records have no mark and are finished.
+const liveCloses = d => d.closes.filter(x => !x.cleared), isDone = c => c.done !== false, wasDone = c => isDone(c) || c.earlier.some(isDone);
+const withMarks = c => ({ ...c, done: isDone(c), finished: wasDone(c), counted: wasDone(c) || Object.keys(c.v).some(k => /^\d+\.[brl]/.test(k)) });   // counted: good enough to open the registers from
+export async function closeDays() { return liveCloses(read()).map(withMarks).map(({ date, by, at, done, finished, counted }) => ({ date, by, at, done, finished, counted })).sort((a, b) => b.date.localeCompare(a.date)); }
+export async function closeFor(date) { const c = liveCloses(read()).find(x => x.date === date); return c ? withMarks(c) : null; }
+// The opening slip belongs to the closing it starts from, so it can be filled in that night or on the next open day, whenever that is
+export async function slipFor(date) { return read().slips.find(x => x.date === date) ?? null; }
+const fresh = at => Date.now() - new Date(at) < 36e5;   // one laptop's automatic saves within the hour are one version
+export async function saveSlip({ date, by, v, auto = false, base = null, laptop = '' }) {   // auto: as with the closing, never over a save it didn't start from
+  const d = read(), old = d.slips.find(x => x.date === date); if (!auto && !by?.trim()) throw new Error('Type your name.');
+  if (!d.closes.some(x => x.date === date)) throw new Error('There is no closing for that day.');
+  if (auto && old && old.at !== base) return { conflict: { by: old.by, at: old.at } };
+  const { earlier = [], ...last } = old ?? {}, same = old && !isDone(old) && old.laptop === laptop && fresh(old.at);
+  const now = { date, by: (by ?? '').trim(), at: new Date().toISOString(), v: Object.fromEntries(Object.entries(v).filter(([, x]) => x)), done: !auto, laptop, earlier: !old ? [] : same ? earlier : [last, ...earlier] };
+  d.slips = [...d.slips.filter(x => x.date !== date), now]; write(d); return now;
+}
+// One list of safe counts, whether typed on a phone (Cash count) or on the laptop
+const safeOf = (d, date) => d.counts.filter(c => !c.cleared && dayOf(c.at) === date).at(-1) ?? null;
+const safeBoxes = c => (c ? Object.fromEntries([100, 50, 20, 10, 5, 1].filter(b => c.counts[`d${b}`] !== undefined).map(b => [`safe.${b * 100}`, String(c.counts[`d${b}`])])) : {});
+export async function safeFor(date) { const d = read(), c = safeOf(d, date), last = d.counts.filter(x => !x.cleared).at(-1); return { v: safeBoxes(c), by: c?.by ?? '', at: c?.at ?? '', done: !c || isDone(c), last: last ? { by: last.by, at: last.at, done: isDone(last) } : null }; }
+// Counted at its own time, apart from the closing: neither one saves, finishes or clears the other (owner, 2026-12-31).
+// auto: this laptop's unfinished count is updated while somebody types; a count anyone finished, or made elsewhere, is never touched. Boxes nobody typed stay empty until it is finished.
+export async function saveSafe({ by, v, auto = false, laptop = '' }) {
+  if (!auto && !by?.trim()) throw new Error('Type your name.');
+  const typed = Object.fromEntries(Object.entries(v).filter(([k, x]) => k.startsWith('safe.') && x !== '').map(([k, x]) => [`d${Number(k.slice(5)) / 100}`, x])), some = Object.keys(typed).length;
+  if (!auto && !some) throw new Error('Type the safe count first.');
+  const d = read(), last = d.counts.at(-1), mine = last && !isDone(last) && last.laptop === laptop && !last.cleared && !last.bank && fresh(last.at) ? last : null, at = new Date().toISOString();
+  if (!some) { if (mine) { mine.cleared = { by: 'the store laptop', at }; write(d); } return { by: '', at: '', done: true }; }
+  const row = { at, by: (by ?? '').trim(), counts: auto ? typed : clean(typed), notes: '', targets: d.targets, done: !auto, laptop };
+  if (mine) Object.assign(mine, row); else d.counts.push({ id: d.counts.length + 1, ...row });
+  write(d); return { by: row.by, at, done: row.done };
+}
+export async function savedClose(date) { const c = liveCloses(read()).find(x => x.date === date); return c ? { by: c.by, at: c.at } : null; }   // the laptop only learns that it exists
+export async function closers() { return read().people.filter(p => p.kind === 'employee' && p.active).map(p => p.name); }
+// fix: { by, why }: a finished earlier day is corrected. It keeps its closer and its own standards. For the database: managers and admins only.
+// auto: saved by itself while somebody types. That never replaces a save it didn't start from (base); then the closer decides, with Save closing.
+// The same laptop's automatic saves within the hour are one version; anything else keeps the earlier one.
+export async function saveClose({ date, by, v, buys, notes = '', auto = false, base = null, laptop = '', fix = null }) {
+  if (fix && !fix.by?.trim()) throw new Error('Type your name: who is correcting it?');
+  if (!/^\d{4}-\d\d-\d\d$/.test(date) || date > dayOf(new Date())) throw new Error('Check the date.');
+  if (!auto && !by?.trim()) throw new Error('Type who closed.');
+  const typed = Object.fromEntries(Object.entries(v).filter(([, x]) => x !== '')), all = buys.map(b => ({ amount: b?.amount ?? '', pos: b?.pos ?? '' })), used = b => b.amount || b.pos;
+  const lines = auto ? all.slice(0, all.findLastIndex(used) + 1) : all.filter(used);   // lines stay where they were typed until the day is finished
+  if (!Object.keys(typed).length && !lines.length && !notes.trim()) throw new Error('Nothing is typed yet.');
+  const d = read(), old = d.closes.find(x => x.date === date), { earlier = [], ...last } = old ?? {};
+  if (auto && old && !old.cleared && old.at !== base) return { conflict: { by: old.by, at: old.at } };
+  const same = old && !old.cleared && !isDone(old) && old.laptop === laptop && fresh(old.at);
+  const now = { date, by: (by ?? '').trim(), at: new Date().toISOString(), v: typed, buys: lines, notes: notes.trim(), set: fix && old ? old.set : d.closing, ...(fix ? { fixed: { by: fix.by.trim(), why: (fix.why ?? '').trim(), at: new Date().toISOString() } } : {}), done: !auto, laptop, earlier: !old ? [] : same ? earlier : [last, ...earlier] };
+  d.closes = [...d.closes.filter(x => x.date !== date), now]; write(d);
+  return { by: now.by, at: now.at };
+}
+// Undo changes, or Start over, after an automatic save: back to the last finished version, or to an empty day. What was typed stays among the earlier versions.
+export async function undoClose(date) {
+  const d = read(), old = d.closes.find(x => x.date === date); if (!old || old.cleared || isDone(old)) return;
+  const { earlier, ...last } = old, i = earlier.findIndex(isDone);
+  const now = i >= 0 ? { ...earlier[i], earlier: [last, ...earlier.filter((_, n) => n !== i)] } : { ...last, v: {}, buys: [], notes: '', cleared: true, at: new Date().toISOString(), earlier: [last, ...earlier] };
+  d.closes = [...d.closes.filter(x => x.date !== date), now]; write(d);
 }

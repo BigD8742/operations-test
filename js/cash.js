@@ -37,3 +37,59 @@ export function estimate(count, { buys = 0, sales = 0, extra = 0 }) {
   const { total, targetTotal } = compare(count.counts, count.targets), now = (count.bank ? targetTotal : total) - buys + sales;
   return { now, bring: targetTotal + extra - now };
 }
+
+// ---- The closing count, as in the closing spreadsheet ----
+// "set" holds the settings: stations with their standard number of each bill, the bills and coins, and what a full roll is worth.
+// "c" is what was typed: v = the boxes ("2.b2000" twenties at station 2, "2.r25" quarter rolls, "2.l25" loose quarters, "safe.10000" hundreds in the safe), buys = [{ amount, pos }].
+export const closeBoxes = (s, set) => [...set.bills.map(b => ({ key: `${s.id}.b${b}`, cents: b })), ...set.coins.map(c => ({ key: `${s.id}.r${c.cents}`, cents: c.roll })), ...set.coins.map(c => ({ key: `${s.id}.l${c.cents}`, cents: c.cents }))];
+const typed = x => (x ?? '') !== '', sum = (list, of) => list.reduce((n, x) => n + of(x), 0);
+export function closing(c, set) {
+  const v = c.v ?? {}, stations = set.stations.map(s => {
+    const boxes = closeBoxes(s, set), counted = boxes.some(b => typed(v[b.key]));   // a drawer nobody typed in is "not counted", not an empty drawer
+    const lines = set.bills.map(b => ({ cents: b, need: counted ? whole(s.standard[b]) - whole(v[`${s.id}.b${b}`]) : 0 }));   // above zero: put in; below: take out
+    return { ...s, counted, lines, total: sum(boxes, b => whole(v[b.key]) * b.cents), need: sum(lines, l => l.need * l.cents) };
+  });
+  const need = set.bills.map(b => ({ cents: b, need: sum(stations, s => s.lines.find(l => l.cents === b).need) }));
+  const buys = (c.buys ?? []).map((b, i) => ({ line: i + 1, cents: cents(b?.amount), pos: Number(b?.pos) || null })).filter(b => b.cents || b.pos);
+  const trades = whole(v.trades), bought = whole(v.bought);
+  return {
+    stations, need, needTotal: sum(need, n => n.need * n.cents), drawers: sum(stations, s => s.total),
+    safeCounted: set.safe.some(b => typed(v[`safe.${b}`])), safe: sum(set.safe, b => whole(v[`safe.${b}`]) * b),
+    buys: { unknown: sum(buys.filter(b => !b.pos), b => b.cents), list: buys, total: sum(buys, b => b.cents), noAmount: buys.filter(b => !b.cents), noPos: buys.filter(b => !b.pos), by: set.stations.map(s => ({ ...s, total: sum(buys.filter(b => b.pos === s.id), b => b.cents), count: buys.filter(b => b.pos === s.id).length })) },
+    inventory: { qty: whole(v.newQty) + whole(v.usedQty), cents: cents(v.newAmt) + cents(v.usedAmt) },
+    trade: bought ? trades / bought : null
+  };
+}
+// What a finished day still needs (owner, 2026-12-31): every register that isn't a backup, buys, sales, inventory, daily metrics. Never the safe. A typed 0 counts as filled in.
+// "boxes" are the ones to point at.
+export function missing(c, set) {
+  const v = c.v ?? {}, out = [], need = (what, keys, all = false) => { const empty = keys.filter(k => !typed(v[k])); if (all ? empty.length : empty.length === keys.length) out.push({ what, boxes: empty }); };
+  set.stations.filter(s => !s.backup).forEach(s => { need(`${s.name} bills`, set.bills.map(b => `${s.id}.b${b}`)); need(`${s.name} coins`, set.coins.map(k => `${s.id}.l${k.cents}`)); });
+  const buys = c.buys ?? []; if (!buys.some(b => typed(b?.amount))) out.push({ what: 'buys', boxes: ['buy'] });
+  need('sales', ['sales']); need('new inventory', ['newQty', 'newAmt'], true); need('used inventory', ['usedQty', 'usedAmt'], true);
+  need('gross profit %', ['profit']); need('trades', ['trades']); need('number of buys', ['bought']);
+  return out;
+}
+// The opening slip, as on the cash envelopes: each register starts with its last closing count, plus money from the safe (MFS), minus money to the safe (MTS).
+export function opening(c, slip = {}) {
+  return closing(c, c.set).stations.map(s => {
+    const mfs = cents(slip[`${s.id}.mfs`]), mts = cents(slip[`${s.id}.mts`]), start = s.counted ? s.total : null;
+    return { id: s.id, name: s.name, start, need: s.counted ? s.need : 0, mfs, mts, open: start === null ? null : start + mfs - mts };
+  });
+}
+// What the owner needs before a bank run, from the last closing: cash in the drawers, and what each register needs from the safe (MFS) or gives back (MTS)
+export function bankRun(c) {
+  const r = closing(c, c.set), counted = r.stations.filter(s => s.counted), add = (list, k) => list.reduce((n, s) => n + s[k], 0), slip = c.slip ? opening(c, c.slip.v) : null;
+  return { drawers: r.drawers, stations: counted, mfs: add(counted.filter(s => s.need > 0), 'need'), mts: -add(counted.filter(s => s.need < 0), 'need'), bills: r.need, net: r.needTotal, done: slip && { mfs: add(slip, 'mfs'), mts: add(slip, 'mts') } };
+}
+// A box may hold a sum, as in Excel: 60+50+20, =6*20-5. typedOk says whether the text can be typed at all; addUp gives the plain number, '' for nothing and null when it comes out below zero.
+const signs = t => String(t ?? '').replace(/[$,\s]/g, '').replace(/[x×]/gi, '*').replace(/[−–]/g, '-');
+export function typedOk(text, money, digits = 7) {
+  const n = money ? `(?:\\d{1,${digits}}(?:\\.\\d{0,2})?|\\.\\d{0,2})` : `\\d{1,${digits}}`;
+  return new RegExp(`^=?(?:${n}(?:[+*-]${n})*[+*-]?)?$`).test(signs(text));
+}
+export function addUp(text) {
+  const t = signs(text).replace(/^=/, '').replace(/[+*-]$/, ''); if (!/[+*-]/.test(t)) return t;
+  const n = t.replace(/-/g, '+-').split('+').reduce((sum, part) => sum + Math.round(part.replace('-', '').split('*').reduce((a, b) => a * Number(b), 1) * 100) * (part.startsWith('-') ? -1 : 1), 0);
+  return n < 0 ? null : (n / 100).toFixed(2).replace(/\.00$/, '');
+}

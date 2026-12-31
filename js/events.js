@@ -1,7 +1,7 @@
 // The store's event calendar. Everyone reads it and can add a note; managers and admins upload, add, change and take off.
-import { $, esc, start, screenNo, today, day, dayOf } from './ui.js?v=36';
-import { me, getEvents, saveEvents, saveEventNote } from './data.js?v=36';
-import { decode, readCalendar, compareCalendar, applyCalendar } from './calendar.js?v=36';
+import { $, esc, start, screenNo, today, day, dayOf } from './ui.js?v=58';
+import { me, getEvents, saveEvents, saveEventNote } from './data.js?v=58';
+import { decode, readCalendar, compareCalendar, applyCalendar } from './calendar.js?v=58';
 
 const TYPES = ['Sales Event', 'Clearance', 'Buy Drive', 'Drop', 'Holiday', 'Other'];
 const at12 = d => `${d}T12:00`;

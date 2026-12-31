@@ -1,15 +1,16 @@
 // SE Operations app. So far: Home, Print a form, and in practice only: cash count, requests, contacts and notices. Printing works the way Backstock Manager's does.
-import { $, esc, start, screenNo } from './ui.js?v=36';
-import { requests, openRequests } from './requests.js?v=36';
-import { showUpkeep } from './upkeep.js?v=36';
-import { leases, showLeases } from './leases.js?v=36';
-import { board, showNotices } from './notices.js?v=36';
-import { itemList } from './supplies.js?v=36';
-import { events, nextEvent } from './events.js?v=36';
-import { SHEET, formList, formSetup } from './forms.js?v=36';
-import { contacts } from './contacts.js?v=36';
-import { MONEY, cents, clean, estimate, compare, dollars, totalOf, whole } from './cash.js?v=36';
-import { me, getCash, saveCount, saveTargets, markBankRun, clearCount } from './data.js?v=36';
+import { $, esc, start, screenNo, goDown, savedNote, unsavedNote } from './ui.js?v=58';
+import { requests, openRequests } from './requests.js?v=58';
+import { showUpkeep } from './upkeep.js?v=58';
+import { leases, showLeases } from './leases.js?v=58';
+import { closings, lastClosing, standards } from './close.js?v=58';
+import { board, showNotices } from './notices.js?v=58';
+import { itemList } from './supplies.js?v=58';
+import { events, nextEvent } from './events.js?v=58';
+import { SHEET, formList, formSetup } from './forms.js?v=58';
+import { contacts } from './contacts.js?v=58';
+import { MONEY, cents, clean, estimate, compare, dollars, totalOf, whole } from './cash.js?v=58';
+import { me, getCash, saveCount, saveTargets, markBankRun, clearCount } from './data.js?v=58';
 const CASH = '<span class="ic gold" aria-hidden="true"><svg viewBox="0 0 32 32"><rect x="3" y="8" width="26" height="16" rx="2"/><circle cx="16" cy="16" r="4"/><path d="M7.500 16h.01M24.500 16h.01"/></svg></span>';
 const PHONE = '<span class="ic coral" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M9 4l5 7-3 3c1.500 3 4 5.500 7 7l3-3 7 5c-1 4-4 5-6 5C12 28 4 20 4 10c0-2 1-5 5-6z"/></svg></span>';
 const TOOL = '<span class="ic plum" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M20 5a7 7 0 0 0-8 9L4 22a4 4 0 0 0 6 6l8-8a7 7 0 0 0 9-8l-4 4-5-1-1-5z"/></svg></span>';
@@ -21,19 +22,20 @@ const PRACTICE = window.OPS_CONFIG.practice;
 function home() {
   start('SE Operations', `<img class="logo" src="logo.png" alt="Style Encore"><div id="notices"></div><div id="upkeep"></div><div id="leases"></div><div id="bank"></div><div class="rows">
     ${PRACTICE ? `<button type="button" id="cash">${CASH}<span><b>Cash count</b><small id="counted">Count the safe, plan the bank trip</small></span></button>
+${me.admin ? `      <button type="button" id="closing">${CASH}<span><b>Closings</b><small id="closed">Saved on the store laptop</small></span></button>` : ''}
       <button type="button" id="requests">${TOOL}<span><b>Requests</b><small id="waiting">Supplies, maintenance, upkeep</small></span></button>
       <button type="button" id="events">${DATES}<span><b>Events</b><small id="next">Sales, clearance and buy drives</small></span></button>
       <button type="button" id="board">${PIN}<span><b>Notice board</b><small>Post or read notices</small></span></button>
       <button type="button" id="contacts">${PHONE}<span><b>Contacts</b><small>Emergency, owners, repairs, suppliers</small></span></button>` : ''}
     <button type="button" id="forms">${SHEET}<span><b>Print a form</b><small>Blank store forms, always the newest</small></span></button>
-    ${PRACTICE && me.manager ? `<button type="button" id="setup">${GEAR}<span><b>Setup</b><small>${me.admin ? 'Targets, supplies, people, calendar, forms' : 'Supply list, calendar and forms'}</small></span></button>` : ''}</div>`);
+    ${PRACTICE && me.manager ? `<button type="button" id="setup">${GEAR}<span><b>Setup</b><small>${me.admin ? 'Supplies, people, calendar, forms, targets' : 'Supply list, calendar and forms'}</small></span></button>` : ''}</div>`);
   if (PRACTICE) {
     showNotices($('#notices')); showUpkeep($('#upkeep'), () => requests(home, 'upkeep')); showLeases($('#leases'), () => leases(home)); $('#board').onclick = () => board(home);
     bankCard($('#bank'), $('#counted'));
     const small = $('#waiting');
     openRequests().then(l => { if (l.length) small.textContent = `Supplies, maintenance, upkeep · ${l.length} waiting`; });
     const next = $('#next'); nextEvent().then(t => { if (t) next.textContent = t; }); $('#events').onclick = () => events(home);
-    $('#requests').onclick = () => requests(home); $('#cash').onclick = () => cashHome(); $('#contacts').onclick = () => contacts(home);
+    $('#requests').onclick = () => requests(home); $('#cash').onclick = () => cashHome(); if (me.admin) { $('#closing').onclick = () => closings(home); const s = $('#closed'); lastClosing().then(t => { if (t) s.textContent = t; }); } $('#contacts').onclick = () => contacts(home);
   }
   $('#forms').onclick = () => formList(home);
   if ($('#setup')) $('#setup').onclick = setup;
@@ -41,9 +43,10 @@ function home() {
 
 // Everything that can be set (managers: the supply list, the calendar and the forms), in one place, like the old app's Setup tab. Each is also where it is used.
 function setup() {
-  const all = [['Cash targets', 'How many of each bill the safe should hold', () => targetForm(setup, setup)], ['Supply items and stores', 'What staff can pick, details, where to buy', () => itemList(setup)],
+  const all = [['Supply items and stores', 'What staff can pick, details, where to buy', () => itemList(setup)],
     ['Contacts and employees', 'Owners, repairs, suppliers, staff', () => contacts(setup)], ['Event calendar', 'Upload the year, add or change events', () => events(setup)], ['Forms', 'Add a form or put in a newer one', () => formSetup(setup)],
-    ['Lease details', 'Renewal dates and terms, admins only', () => leases(setup)]].filter((x, i) => me.admin || [1, 3, 4].includes(i));
+    ['Lease details', 'Renewal dates and terms, admins only', () => leases(setup)], ['Register standards', 'How many of each bill every register holds', () => standards(setup)],
+    ['Safe cash targets', 'How many of each bill the safe should hold', () => targetForm(setup, total => savedNote(`The safe should hold ${total}.`))]].filter((x, i) => me.admin || [0, 2, 3].includes(i));
   start('Setup', `<p class="muted">${me.admin ? 'Managers see only the supply list, the calendar and the forms here.' : 'Changes show up for everyone.'}</p><div class="rows">${all.map(([name, about], i) => `<button type="button" data-set="${i}"><span><b>${name}</b><small>${about}</small></span></button>`).join('')}</div>`, home);
   document.querySelectorAll('[data-set]').forEach(b => { b.onclick = all[b.dataset.set][2]; });
 }
@@ -59,15 +62,16 @@ async function bankCard(box, small) {
   const c = (await getCash()).counts[0];
   if (!box.isConnected || !c) return;
   if (c.cleared) { small.innerHTML = `<em class="tag bad">Not counted yet</em><br>The last count was cleared by ${esc(c.cleared.by)}`; return; }
-  small.innerHTML = isToday(c.at) ? `Counted today by ${esc(c.by)}` : `<em class="tag bad">Not counted yet today</em><br>Last: ${age(c.at)}, ${esc(c.by)}`;
+  if (c.done === false) small.innerHTML = `<em class="tag bad">Count not finished</em><br>On the store laptop, ${esc(when(c.at))}`;
+  else small.innerHTML = isToday(c.at) ? `Counted today by ${esc(c.by)}` : `<em class="tag bad">Not counted yet today</em><br>Last: ${age(c.at)}, ${esc(c.by)}`;
   if (!me.admin) return;
   const r = compare(c.counts, c.targets), trip = r.deposit.length || r.withdraw.length;
-  box.innerHTML = `<button type="button" class="bankcard"><b>Counted ${age(c.at)}</b><small>${esc(when(c.at))}<br>By ${esc(c.by)}</small>${c.notes ? `<small class="notes">Note: ${esc(c.notes)}</small>` : ''}
+  box.innerHTML = `<button type="button" class="bankcard"><b>Counted ${age(c.at)}</b><small>${esc(when(c.at))}<br>${c.done === false ? '<em class="tag bad">Not finished</em>' : `By ${esc(c.by)}`}</small>${c.notes ? `<small class="notes">Note: ${esc(c.notes)}</small>` : ''}
     ${c.bank ? '<b>Bank run done</b>' : trip ? `<span><b>${dollars(r.depositTotal)}</b> to deposit</span><span><b>${dollars(r.withdrawTotal)}</b> to bring back</span>` : '<b>On target. No bank run needed</b>'}
     ${isToday(c.at) ? '' : '<em class="tag bad">Not counted yet today. Tap to estimate</em>'}</button>`;
   box.firstChild.onclick = () => cashHome('', true);
 }
-const countButton = (c, i) => `<button type="button" data-count="${i}">${CASH}<span><b>${esc(when(c.at))}</b><small>${esc(c.by)}${c.bank ? ' · bank run done' : ''}${c.cleared ? ' · cleared' : ''}<br>${summary(c)}</small></span></button>`;
+const countButton = (c, i) => `<button type="button" data-count="${i}">${CASH}<span><b>${esc(when(c.at))}</b><small>${esc(c.by || 'No name')}${c.done === false ? ' · not finished' : ''}${c.bank ? ' · bank run done' : ''}${c.cleared ? ' · cleared' : ''}<br>${summary(c)}</small></span></button>`;
 const openCounts = (list, back) => document.querySelectorAll('[data-count]').forEach(b => { b.onclick = () => cashResult(list[b.dataset.count], back); });
 const DRAFT = 'ops_cash_draft';
 const draft = {
@@ -104,17 +108,13 @@ const boxes = (values, roll) => `<h2 class="first">${roll ? 'Coin rolls' : 'Bill
   `<label><span><b>${m.name}</b><small data-worth="${m.key}">${dollars(m.cents)} each</small></span><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="0" data-money="${m.key}" value="${esc(values[m.key] ?? '')}"></label>`).join('')}</div>`;
 const readBoxes = () => Object.fromEntries([...document.querySelectorAll('[data-money]')].map(i => [i.dataset.money, i.value]));
 function wireBoxes(changed) {
-  const inputs = [...document.querySelectorAll('[data-money]')], seen = () => inputs.filter(i => i.offsetParent);
+  const inputs = [...document.querySelectorAll('[data-money]')];
   const show = () => {
     const v = readBoxes();
     MONEY.forEach(m => { $(`[data-worth="${m.key}"]`).textContent = v[m.key] ? `${dollars(whole(v[m.key]) * m.cents)}` : `${dollars(m.cents)} each`; });
     $('#total').textContent = dollars(totalOf(v)); changed?.(v);
   };
-  inputs.forEach(i => {
-    i.onfocus = () => i.select();
-    i.oninput = () => { i.value = i.value.replace(/\D/g, ''); show(); };
-    i.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); const next = seen(); (next[next.indexOf(i) + 1] ?? $('#save')).focus(); } };
-  });
+  inputs.forEach(i => { i.oninput = () => { i.value = i.value.replace(/\D/g, ''); show(); }; }); goDown(inputs, $('#save'));
   show();
 }
 
@@ -167,7 +167,8 @@ function wireEstimate(c) {
 const signed = (diff, value) => (diff ? `<span class="${diff > 0 ? 'over' : 'under'}">${diff > 0 ? '+' : '−'}${Math.abs(diff)}<small>${diff > 0 ? '+' : '−'}${dollars(value)}</small></span>` : '—');
 function result(c) {
   const r = compare(c.counts, c.targets), on = ticks(c.id), net = r.total - r.targetTotal, left = MONEY.filter(m => !r.lines.some(l => l.key === m.key));
-  return `<div id="paper"><h1 class="onlyprint">Style Encore: bank trip</h1><p><b>${esc(when(c.at))}</b><br>Counted by ${esc(c.by)}</p>
+  return `<div id="paper"><h1 class="onlyprint">Style Encore: bank trip</h1><p><b>${esc(when(c.at))}</b><br>Counted by ${esc(c.by || 'no name typed')}</p>
+    ${c.done === false ? '<p class="note">Not finished: typed on the store laptop and saved automatically. Some bills may be missing.</p>' : ''}
     ${isToday(c.at) ? '' : `<p class="note ask noprint">This count is not from today. It was ${age(c.at)}.</p>`}
     ${c.notes ? `<p class="note ask notes"><b>Note:</b> ${esc(c.notes)}</p>` : ''}
     <table class="money all"><thead><tr><th></th><th>Counted</th><th>Target</th><th>Difference</th></tr></thead><tbody>${r.lines.map(l =>
@@ -198,15 +199,15 @@ function wireResult(c, again) {
 function cashResult(c, back) { start('Cash result', result(c), back); wireResult(c, now => cashResult(now, back)); }
 
 async function targetForm(back = () => cashHome('', true), done = () => cashHome('Targets saved.')) {
-  const at = start('Targets', '<p class="muted">Loading…</p>', back);
+  const at = start('Safe cash targets', '<p class="muted">Loading…</p>', back);
   const { targets } = await getCash();
   if (at !== screenNo) return;
   $('#main').innerHTML = `<p class="muted">How many of each the safe should hold after a bank trip. Saving also works out the latest count again, unless its bank run is done.</p><form id="aim">${boxes(targets, false)}${boxes(targets, true)}<div id="ask"></div>
     <div class="savebar"><div>Total <b id="total"></b></div><button class="go" id="save">Save & recalculate</button></div></form>`;
-  wireBoxes();
+  wireBoxes(); $('#aim').addEventListener('input', unsavedNote);
   $('#aim').onsubmit = async e => {
     e.preventDefault();
-    try { const v = readBoxes(); await saveTargets(Object.fromEntries(MONEY.map(m => [m.key, whole(v[m.key])]))); done(); } catch (err) { $('#ask').innerHTML = `<p class="note" role="alert">${esc(err.message)}</p>`; }
+    try { const v = readBoxes(); await saveTargets(Object.fromEntries(MONEY.map(m => [m.key, whole(v[m.key])]))); done(dollars(totalOf(v))); } catch (err) { $('#ask').innerHTML = `<p class="note" role="alert">${esc(err.message)}</p>`; }
   };
 }
 

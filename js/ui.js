@@ -28,3 +28,18 @@ export const reach = p => {
   const b = (href, word, more = '') => `<a class="act" href="${esc(href)}"${more}>${word}</a>`;
   return `${p.phone ? b(`tel:${tel(p.phone)}`, 'Call').replace('"act"', '"act strong"') : ''}${p.phone && (p.kind === 'owner' || p.kind === 'employee') ? b(`sms:${tel(p.phone).split(',')[0]}`, 'Text') : ''}${p.email ? b(`mailto:${encodeURIComponent(p.email).replace('%40', '@')}`, 'Email') : ''}${p.web ? b(p.web, 'Website', ' target="_blank" rel="noopener noreferrer"') : ''}${p.address ? b(`https://maps.apple.com/?q=${encodeURIComponent(p.address)}`, 'Map') : ''}`;
 };
+
+// A list of number boxes: Enter or the down arrow goes to the next one, never saves; after the last box it goes to the Save button. Shift+Enter or the up arrow goes back.
+export function goDown(inputs, save) {
+  inputs.forEach(i => {
+    i.onfocus = () => i.select();
+    i.onkeydown = e => {
+      const back = e.key === 'ArrowUp' || (e.key === 'Enter' && e.shiftKey); if (!back && e.key !== 'Enter' && e.key !== 'ArrowDown') return;
+      e.preventDefault(); const seen = inputs.filter(x => x.offsetParent), n = seen.indexOf(i) + (back ? -1 : 1);
+      (n < 0 ? i : seen[n] ?? save).focus();
+    };
+  });
+}
+// Saving targets keeps the screen open and says so; Back is the person's own choice. Typing after that says it isn't saved yet.
+export const savedNote = words => { $('#ask').innerHTML = `<p class="note good" role="status">✓ Saved ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}. ${words}</p>`; $('#ask').scrollIntoView({ block: 'center' }); };
+export const unsavedNote = () => { $('#ask').innerHTML = '<p class="note ask" role="status">Not saved yet. Press Save.</p>'; };

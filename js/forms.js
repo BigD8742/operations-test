@@ -1,6 +1,7 @@
 // Print a form: the forms that came with the app, and the PDFs managers and admins put in.
-import { $, esc, start, screenNo, day } from './ui.js?v=36';
-import { me, getForms, saveForm, getFormFile } from './data.js?v=36';
+import { $, esc, start, screenNo, day, dayOf, today, full } from './ui.js?v=58';
+import { datedPdf } from './dated-pdf.js?v=58';
+import { me, getForms, saveForm, getFormFile } from './data.js?v=58';
 const PRACTICE = window.OPS_CONFIG.practice;
 export const SHEET = '<span class="ic" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M7 3h13l5 5v21H7z"/><path d="M20 3v5h5M11 14h10M11 19h10M11 24h6"/></svg></span>';
 
@@ -14,7 +15,7 @@ async function formsFrom({ base, page, only, locked }) {
   const doc = new DOMParser().parseFromString(await (await fresh(base + page)).text(), 'text/html');
   const found = [...doc.querySelectorAll('.sheet')].map(s => {
     const [id, version] = s.dataset.id.split(' ');
-    return { name: s.dataset.name, about: s.dataset.about, file: id.toLowerCase(), version: version.replace('v', ''), base, page, locked, active: true };
+    return { name: s.dataset.name, about: s.dataset.about, file: id.toLowerCase(), version: version.replace('v', ''), base, page, locked, active: true, spots: s.dataset.dated?.split(' ').map(Number) };
   }).filter(f => !only || only.includes(f.file));
   if (!found.length) throw new Error('No forms found.');
   return found;
@@ -41,8 +42,25 @@ export async function formList(back) {
 
 // iPhones shrink or split a printed web page, so there the button hands over a PDF, and Print is in Apple's list
 const isApple = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+// Sheets with the date already on them (owner, 2026-12-31): one per day, for a month or any days
+const MOST = 62, monthName = d => new Date(`${d}T12:00`).toLocaleDateString('en-US', { month: 'long' });
+const daysFrom = (a, b) => { const list = []; for (const d = new Date(`${a}T12:00`); dayOf(d) <= b && list.length <= MOST; d.setDate(d.getDate() + 1)) list.push(dayOf(d)); return list; };
+function datePicker(chosen) {
+  const now = today(), [y, m] = now.split('-').map(Number), last = dayOf(new Date(y, m, 0, 12)), next = dayOf(new Date(y, m, 1, 12)), nextLast = dayOf(new Date(y, m + 1, 0, 12));
+  const ways = [['No dates', () => []], [now === last ? 'Today' : now.endsWith('-01') ? `All of ${monthName(now)}` : `Rest of ${monthName(now)}`, () => daysFrom(now, last)], [`All of ${monthName(next)}`, () => daysFrom(next, nextLast)], ['Pick days', null]];
+  $('#dates').innerHTML = `<h2 class="first">Dates on the sheets</h2><div class="acts two">${ways.map(([word], i) => `<button type="button" class="act" data-way="${i}">${word}</button>`).join('')}</div>
+    <div id="range" hidden><label class="field">First day<input type="date" id="from" value="${now}"></label><label class="field">Last day<input type="date" id="to" value="${now}"></label></div><div id="count" role="status"></div>`;
+  const pick = i => {
+    document.querySelectorAll('[data-way]').forEach((b, n) => { b.classList.toggle('strong', n === i); b.setAttribute('aria-pressed', n === i); }); $('#range').hidden = i !== 3;
+    const a = $('#from').value, b = $('#to').value, days = ways[i][1]?.() ?? (a && b ? daysFrom(a, b) : []);
+    const wrong = i !== 3 ? '' : !a || !b ? 'Pick both days.' : b < a ? 'The last day is before the first day.' : days.length > MOST ? `That is more than ${MOST} sheets. Please pick fewer days.` : '';
+    $('#count').innerHTML = wrong ? `<p class="note">${wrong}</p>` : days.length ? `<p class="note good">${days.length === 1 ? `1 sheet: ${full(days[0])}` : `${days.length} sheets, one a day: ${full(days[0])} to ${full(days.at(-1))}. Leave copies at 1.`}</p>` : '<p class="muted">One blank sheet, to write the date on by hand.</p>';
+    chosen(wrong ? null : days);
+  };
+  document.querySelectorAll('[data-way]').forEach((b, i) => { b.onclick = () => pick(i); }); $('#from').onchange = $('#to').onchange = () => pick(3); pick(0);
+}
 async function formScreen(f, back) {
-  const at = start(f.name, `<button type="button" class="go" id="print" disabled>Loading…</button><p class="muted" id="how"></p><div id="problem"></div>
+  const at = start(f.name, `<div id="dates"></div><button type="button" class="go" id="print" disabled>Loading…</button><p class="muted" id="how"></p><div id="problem"></div>
     <div class="preview"><iframe title="${esc(f.name)}" tabindex="-1"></iframe></div><p class="muted">Version ${esc(f.version)}. Print the whole page, without cutting off the edges.</p>`, back);
   const frame = $('.preview iframe'), go = $('#print');
   const fit = () => { if (frame.isConnected) frame.style.transform = `scale(${frame.parentNode.clientWidth / 816})`; else removeEventListener('resize', fit); };
@@ -52,17 +70,24 @@ async function formScreen(f, back) {
   try {
     const shown = new Promise(done => { frame.onload = done; });
     frame.src = `${f.base}${f.page}?only=${f.file}&t=${Date.now()}`;
+    const fill = days => { frame.contentWindow.fillDates?.(days); }, dates = done => { if (f.spots) datePicker(days => { go.disabled = !days; if (days) done(days); }); };
     if (isApple() && navigator.canShare) {
-      const pdf = new File([await (await fresh(`${f.base}${f.file}.pdf`)).blob()], `${f.name}.pdf`, { type: 'application/pdf' });
+      const plain = new Uint8Array(await (await fresh(`${f.base}${f.file}.pdf`)).arrayBuffer()), named = (data, more = '') => new File([data], `${f.name}${more}.pdf`, { type: 'application/pdf' });
+      let pdf = named(plain);
       if (at !== screenNo) return;
-      if (navigator.canShare({ files: [pdf] })) return ready('Tap Print here, then slide up and tap Print in the list. Pick your printer and how many copies.', async () => {
-        try { await navigator.share({ files: [pdf] }); } catch (e) { if (e.name !== 'AbortError') problem(new Error('The print list did not open. Please try again.')); }
-      });
+      if (navigator.canShare({ files: [pdf] })) {
+        await shown; if (at !== screenNo) return;
+        ready('Tap Print here, then slide up and tap Print in the list. Pick your printer and how many copies.', async () => {
+          try { await navigator.share({ files: [pdf] }); } catch (e) { if (e.name !== 'AbortError') problem(new Error('The print list did not open. Please try again.')); }
+        });
+        return dates(days => { pdf = days.length ? named(datedPdf(plain, f.spots, days), ` ${days[0]}${days.length > 1 ? ` to ${days.at(-1)}` : ''}`) : named(plain); fill(days); });   // made before the tap: an iPhone only opens its list right after one
+      }
     }
     await shown;
     if (at !== screenNo) return;
     if (!frame.contentDocument?.querySelector('.sheet')) throw new Error('This form could not be loaded. Check your signal and try again.');
     ready('Pick your printer and how many copies. Leave the size at 100%.', () => { frame.contentWindow.focus(); frame.contentWindow.print(); });
+    dates(fill);
   } catch (e) { if (at === screenNo) { problem(e); go.disabled = false; go.textContent = 'Try again'; go.onclick = () => formScreen(f, back); } }
 }
 
@@ -101,7 +126,7 @@ export async function formSetup(back, said = '') {
 }
 function editForm(f, list, again) {
   const rec = f?.rec, history = [...(rec?.versions ?? [])].reverse(); let file = null;
-  start(f ? 'Update form' : 'Add a form', `<form id="form">${f?.file === 'time' ? '<p class="note ask">Payroll reads scans of this sheet. Keep the sign-in, break and sign-out columns the same.</p>' : ''}
+  start(f ? 'Update form' : 'Add a form', `<form id="form">${f?.file === 'time' ? '<p class="note ask">Payroll reads scans of this sheet. Keep the sign-in, break and sign-out columns the same. Dates can only be printed on the sheet that came with the app, not on a new PDF.</p>' : ''}
     <label class="field first">Name<input name="name" maxlength="60" required autocomplete="off" value="${esc(f?.name)}"></label><label class="field">What it is for <small>(optional)</small><input name="about" maxlength="80" autocomplete="off" value="${esc(f?.about)}"></label>
     <label class="plain file space">${f ? 'Choose the new PDF' : 'Choose the PDF'}<input type="file" id="pdf" accept="application/pdf,.pdf"></label><p class="muted" id="picked">${f ? 'Leave this alone to keep the form that is there now.' : 'In Word or Excel, use File, Save As, and pick PDF.'}</p>
     <div id="ask"></div><button class="go">Save</button></form>
