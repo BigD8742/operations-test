@@ -1,6 +1,6 @@
 // Contacts, for everyone. Managers and admins add and change them; only admins see the notes about employees, and contacts marked "Admins only".
-import { $, esc, start, screenNo, reach, webLink } from './ui.js?v=70';
-import { me, getPeople, savePerson, getEmergency } from './data.js?v=70';
+import { $, esc, start, screenNo, reach, webLink } from './ui.js?v=71';
+import { me, getPeople, savePerson, getEmergency } from './data.js?v=71';
 
 const GROUPS = { emergency: 'Emergency', owner: 'Owners', service: 'Store contacts', supplier: 'Suppliers', employee: 'Employees' };
 // what each kind of person has: [field, label, keyboard, hint]

@@ -1,7 +1,7 @@
 // The notice board, like the old app: post at the top, notices below, newest first. What is current also shows on Home.
 // Every notice has a last day and then goes to Older notices. Buying notes ("be selective with maxi dresses") are for managers and admins to write.
-import { $, esc, start, screenNo, today, day } from './ui.js?v=70';
-import { me, getNotices, saveNotice } from './data.js?v=70';
+import { $, esc, start, screenNo, today, day } from './ui.js?v=71';
+import { me, getNotices, saveNotice } from './data.js?v=71';
 
 const current = n => !n.removed && n.until >= today();
 const newest = (a, b) => b.id - a.id;
