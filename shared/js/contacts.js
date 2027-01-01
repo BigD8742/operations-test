@@ -1,6 +1,6 @@
 // Contacts, for everyone. Only admins see the notes about employees, and only admins change anything.
-import { $, esc, start, screenNo, reach, webLink } from './ui.js?v=65';
-import { me, getPeople, savePerson } from './data.js?v=65';
+import { $, esc, start, screenNo, reach, webLink } from './ui.js?v=66';
+import { me, getPeople, savePerson, getEmergency } from './data.js?v=66';
 
 const GROUPS = { emergency: 'Emergency', owner: 'Owners', service: 'Store contacts', supplier: 'Suppliers', employee: 'Employees' };
 // what each kind of person has: [field, label, keyboard, hint]
@@ -16,6 +16,12 @@ const card = p => `<article class="person${p.kind === 'emergency' ? ' urgent' : 
   <div class="acts">${reach(p)}
   ${me.admin ? `<button type="button" class="act" data-edit="${p.id}">Edit</button>` : ''}</div></article>`;
 
+// From the sign-in screen: the emergency numbers open for anyone
+export async function emergency(back) {
+  const at = start('Emergency numbers', '<p class="muted">Loading…</p>', back); let all;
+  try { all = await getEmergency(); } catch { if (at === screenNo) $('#main').innerHTML = '<p class="note" role="alert">The list could not be loaded. In an emergency, call 911.</p><div class="acts"><a class="act strong" href="tel:911">Call 911</a></div>'; return; }
+  if (at === screenNo) $('#main').innerHTML = all.map(card).join('') || '<div class="acts"><a class="act strong" href="tel:911">Call 911</a></div>';
+}
 export async function contacts(back) {
   const again = () => contacts(back), at = start('Contacts', '<p class="muted">Loading…</p>', back);
   const all = await getPeople(['emergency', 'owner', 'service', 'supplier']);

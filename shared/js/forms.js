@@ -1,8 +1,7 @@
 // Print a form: the forms that came with the app, and the PDFs managers and admins put in.
-import { $, esc, start, screenNo, day, dayOf, today, full } from './ui.js?v=65';
-import { datedPdf } from './dated-pdf.js?v=65';
-import { me, getForms, saveForm, getFormFile } from './data.js?v=65';
-const PRACTICE = window.OPS_CONFIG.practice;
+import { $, esc, start, screenNo, day, dayOf, today, full } from './ui.js?v=66';
+import { datedPdf } from './dated-pdf.js?v=66';
+import { me, getForms, saveForm, getFormFile } from './data.js?v=66';
 export const SHEET = '<span class="ic" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M7 3h13l5 5v21H7z"/><path d="M20 3v5h5M11 14h10M11 19h10M11 24h6"/></svg></span>';
 
 // The list, the names and the pages come from the forms' own page, fetched fresh each time, so a new form shows up by itself
@@ -22,7 +21,7 @@ async function formsFrom({ base, page, only, locked }) {
 }
 // The forms above, plus what managers uploaded. An upload can take the place of a form that came with the app (replaces), or be a new one.
 async function allForms() {
-  const places = await Promise.allSettled(window.OPS_CONFIG.forms.map(formsFrom)), found = places.flatMap(p => p.value ?? []), saved = PRACTICE ? await getForms() : [];
+  const places = await Promise.allSettled(window.OPS_CONFIG.forms.map(formsFrom)), found = places.flatMap(p => p.value ?? []), saved = await getForms();
   const own = r => ({ rec: r, name: r.name, about: r.about, active: r.active, use: r.use, ...(r.use ? { version: r.use } : {}) });
   const list = [...found.map(f => { const r = !f.locked && saved.find(x => x.replaces === f.file); return r ? { ...f, original: f.version, ...own(r) } : f; }),
     ...saved.filter(r => r.use && !found.some(f => !f.locked && f.file === r.replaces)).map(r => ({ file: r.replaces, ...own(r) }))];
@@ -34,7 +33,7 @@ export async function formList(back) {
   if (at !== screenNo) return;
   $('#main').innerHTML = `${all.length ? '<p class="muted">Pick a form to see it and print it.</p>' : ''}<div class="rows">${all.map((f, i) =>
     `<button type="button" data-form="${i}">${SHEET}<span><b>${esc(f.name)}</b><small>${esc(f.about)}</small></span></button>`).join('')}</div>
-    ${missing ? `<p class="note" role="alert">${all.length ? 'Some forms' : 'The forms'} could not be loaded. Check your signal and try again.</p><button type="button" class="go" id="retry">Try again</button>` : ''}${PRACTICE && me.manager ? '<button type="button" class="plain" id="manage">Add or update a form</button>' : ''}`;
+    ${missing ? `<p class="note" role="alert">${all.length ? 'Some forms' : 'The forms'} could not be loaded. Check your signal and try again.</p><button type="button" class="go" id="retry">Try again</button>` : ''}${me.manager ? '<button type="button" class="plain" id="manage">Add or update a form</button>' : ''}`;
   document.querySelectorAll('[data-form]').forEach(b => { const f = all[b.dataset.form]; b.onclick = () => (f.use ? pdfScreen(f, again) : formScreen(f, again)); });
   if (missing) $('#retry').onclick = again;
   if ($('#manage')) $('#manage').onclick = () => formSetup(again);
@@ -138,7 +137,7 @@ function editForm(f, list, again) {
   $('#pdf').onchange = async e => {
     const picked = e.target.files[0]; e.target.value = ''; if (!picked) return;
     $('#ask').innerHTML = '';
-    if (picked.size > 10e6) return say('This file is too big. Please pick a PDF under 10 MB.');
+    if (picked.size > 3e6) return say('This file is too big. Please pick a PDF under 3 MB.');
     if (!new TextDecoder('latin1').decode(await picked.slice(0, 1024).arrayBuffer()).includes('%PDF-')) return say('This is not a PDF. In Word or Excel, use File, Save As, and pick PDF.');
     file = picked;
     $('#picked').innerHTML = `Picked: <b>${esc(picked.name)}</b>. <a href="${link(picked)}" target="_blank">Look at it first</a>`;

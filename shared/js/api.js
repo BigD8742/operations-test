@@ -6,10 +6,10 @@ export function supabaseApi({ supabaseUrl, publishableKey }, KEY) {
   const keep = s => { session = s; try { s ? localStorage.setItem(KEY, JSON.stringify(s)) : localStorage.removeItem(KEY); } catch { /* private mode */ } };
   const out = words => Object.assign(new Error(words), { signedOut: true });
 
-  async function send(path, { body, token, last = false } = {}) {   // last: may be sent while the page is closing. The browser allows that for small ones only.
+  async function send(path, { body, token, last = false, slow = false } = {}) {   // last: may be sent while the page is closing. The browser allows that for small ones only. slow: a big file gets more time
     const text = body === undefined ? undefined : JSON.stringify(body); let r;
     try {
-      r = await fetch(supabaseUrl + path, { method: 'POST', body: text, keepalive: last && (text?.length ?? 0) < 20000, signal: AbortSignal.timeout?.(25000),
+      r = await fetch(supabaseUrl + path, { method: 'POST', body: text, keepalive: last && (text?.length ?? 0) < 20000, signal: AbortSignal.timeout?.(slow ? 120000 : 25000),
         headers: { apikey: publishableKey, 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
     } catch { throw Object.assign(new Error(NO_LINE), { offline: true }); }
     if (r.status === 540) throw Object.assign(new Error(PAUSED), { offline: true });
@@ -40,6 +40,7 @@ export function supabaseApi({ supabaseUrl, publishableKey }, KEY) {
       try { return await rpc(f, args, { ...opts, token: await token() }); }
       catch (e) { if (e.status !== 401 || !session) throw e; keep({ ...session, expires_at: 0 }); return rpc(f, args, { ...opts, token: await token() }); }   // the pass was refused: renew it once
     },
+    open: (f, args) => rpc(f, args),   // without signing in: the emergency numbers only
     // Somebody signs in for one job. Their pass is never kept on this laptop.
     async once(email, password, job) { const p = pass(await enter(email, password)); try { return await job((f, args) => rpc(f, args, { token: p.access_token })); } finally { leave(p.access_token); } }
   };

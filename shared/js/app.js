@@ -1,19 +1,19 @@
-// SE Operations app. With the shared database: Home, Print a form, cash count, closings and their settings. The rest works in practice mode only so far.
-import { $, esc, start, keepFresh, screenNo, goDown, savedNote, unsavedNote } from './ui.js?v=65';
-import { requests, openRequests } from './requests.js?v=65';
-import { showUpkeep } from './upkeep.js?v=65';
-import { leases, showLeases } from './leases.js?v=65';
-import { closings, lastClosing, standards } from './close.js?v=65';
-import { board, showNotices } from './notices.js?v=65';
-import { itemList } from './supplies.js?v=65';
-import { events, nextEvent } from './events.js?v=65';
-import { SHEET, formList, formSetup } from './forms.js?v=65';
-import { contacts } from './contacts.js?v=65';
-import { MONEY, cents, clean, estimate, compare, dollars, totalOf, whole } from './cash.js?v=65';
-import { signInForm } from './signin.js?v=65';
-import { levels } from './levels.js?v=65';
-import { backups, backupDue } from './backup.js?v=65';
-import { PRACTICE, place, session, me, getCash, saveCount, saveTargets, markBankRun, clearCount } from './data.js?v=65';
+// SE Operations app: Home, Setup, the cash count and signing in. The other screens have their own files.
+import { $, esc, start, keepFresh, screenNo, goDown, savedNote, unsavedNote } from './ui.js?v=66';
+import { requests, openRequests } from './requests.js?v=66';
+import { showUpkeep } from './upkeep.js?v=66';
+import { leases, showLeases } from './leases.js?v=66';
+import { closings, lastClosing, standards } from './close.js?v=66';
+import { board, showNotices } from './notices.js?v=66';
+import { itemList } from './supplies.js?v=66';
+import { events, nextEvent } from './events.js?v=66';
+import { SHEET, formList, formSetup } from './forms.js?v=66';
+import { contacts, emergency } from './contacts.js?v=66';
+import { MONEY, cents, clean, estimate, compare, dollars, totalOf, whole } from './cash.js?v=66';
+import { signInForm } from './signin.js?v=66';
+import { levels } from './levels.js?v=66';
+import { backups, backupDue } from './backup.js?v=66';
+import { PRACTICE, place, session, me, getCash, saveCount, saveTargets, markBankRun, clearCount } from './data.js?v=66';
 const CASH = '<span class="ic gold" aria-hidden="true"><svg viewBox="0 0 32 32"><rect x="3" y="8" width="26" height="16" rx="2"/><circle cx="16" cy="16" r="4"/><path d="M7.500 16h.01M24.500 16h.01"/></svg></span>';
 const PHONE = '<span class="ic coral" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M9 4l5 7-3 3c1.500 3 4 5.500 7 7l3-3 7 5c-1 4-4 5-6 5C12 28 4 20 4 10c0-2 1-5 5-6z"/></svg></span>';
 const TOOL = '<span class="ic plum" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M20 5a7 7 0 0 0-8 9L4 22a4 4 0 0 0 6 6l8-8a7 7 0 0 0 9-8l-4 4-5-1-1-5z"/></svg></span>';
@@ -25,35 +25,31 @@ function home() {
   start('SE Operations', `<img class="logo" src="logo.png" alt="Style Encore"><div id="backupdue"></div><div id="notices"></div><div id="upkeep"></div><div id="leases"></div><div id="bank"></div><div class="rows">
     <button type="button" id="cash">${CASH}<span><b>Cash count</b><small id="counted">Count the safe, plan the bank trip</small></span></button>
 ${me.admin ? `      <button type="button" id="closing">${CASH}<span><b>Closings</b><small id="closed">Saved on the store laptop</small></span></button>` : ''}
-      ${PRACTICE ? `<button type="button" id="requests">${TOOL}<span><b>Requests</b><small id="waiting">Supplies, maintenance, upkeep</small></span></button>
+      <button type="button" id="requests">${TOOL}<span><b>Requests</b><small id="waiting">Supplies, maintenance, upkeep</small></span></button>
       <button type="button" id="events">${DATES}<span><b>Events</b><small id="next">Sales, clearance and buy drives</small></span></button>
       <button type="button" id="board">${PIN}<span><b>Notice board</b><small>Post or read notices</small></span></button>
-      <button type="button" id="contacts">${PHONE}<span><b>Contacts</b><small>Emergency, owners, repairs, suppliers</small></span></button>` : ''}
+      <button type="button" id="contacts">${PHONE}<span><b>Contacts</b><small>Emergency, owners, repairs, suppliers</small></span></button>
     <button type="button" id="forms">${SHEET}<span><b>Print a form</b><small>Blank store forms, always the newest</small></span></button>
-    ${(PRACTICE ? me.manager : me.admin) ? `<button type="button" id="setup">${GEAR}<span><b>Setup</b><small>${!PRACTICE ? 'Targets, managers, laptops, backups' : me.admin ? 'Supplies, people, calendar, forms, targets' : 'Supply list, calendar and forms'}</small></span></button>` : ''}</div>${PRACTICE ? '' : `<p class="muted who">Signed in as ${esc(me.name)} <button type="button" id="out">Sign out</button></p>`}`);
-  const box = $('#bank'), small = $('#counted'), closed = $('#closed'), look = () => Promise.all([bankCard(box, small), closed && lastClosing().then(t => { if (t) closed.textContent = t; }), !PRACTICE && me.admin && backupDue($('#backupdue'), home)]);
+    ${me.manager ? `<button type="button" id="setup">${GEAR}<span><b>Setup</b><small>${me.admin ? 'Supplies, people, calendar, forms, targets' : 'Supply list, calendar and forms'}</small></span></button>` : ''}</div>${PRACTICE ? '' : `<p class="muted who">Signed in as ${esc(me.name)} <button type="button" id="out">Sign out</button></p>`}`);
+  const box = $('#bank'), small = $('#counted'), closed = $('#closed'), waiting = $('#waiting'), next = $('#next');
+  const look = () => Promise.all([bankCard(box, small), closed && lastClosing().then(t => { if (t) closed.textContent = t; }), !PRACTICE && me.admin && backupDue($('#backupdue'), home),
+    showNotices($('#notices')), showUpkeep($('#upkeep'), () => requests(home, 'upkeep')), showLeases($('#leases'), () => leases(home)),
+    openRequests().then(l => { waiting.textContent = `Supplies, maintenance, upkeep${l.length ? ` · ${l.length} waiting` : ''}`; }), nextEvent().then(t => { if (t) next.textContent = t; })]);
   look(); keepFresh(look); $('#cash').onclick = () => cashHome(); if (closed) $('#closing').onclick = () => closings(home);
   if (!PRACTICE) $('#out').onclick = async () => { draft.set(null); await session.signOut(); signIn(); };
-  if (PRACTICE) {
-    showNotices($('#notices')); showUpkeep($('#upkeep'), () => requests(home, 'upkeep')); showLeases($('#leases'), () => leases(home)); $('#board').onclick = () => board(home);
-    const small = $('#waiting');
-    openRequests().then(l => { if (l.length) small.textContent = `Supplies, maintenance, upkeep · ${l.length} waiting`; });
-    const next = $('#next'); nextEvent().then(t => { if (t) next.textContent = t; }); $('#events').onclick = () => events(home);
-    $('#requests').onclick = () => requests(home); $('#contacts').onclick = () => contacts(home);
-  }
+  $('#requests').onclick = () => requests(home); $('#events').onclick = () => events(home); $('#board').onclick = () => board(home); $('#contacts').onclick = () => contacts(home);
   $('#forms').onclick = () => formList(home);
   if ($('#setup')) $('#setup').onclick = setup;
 }
 
 // Everything that can be set (managers: the supply list, the calendar and the forms), in one place, like the old app's Setup tab. Each is also where it is used.
 function setup() {
-  const all = PRACTICE ? [['Supply items and stores', 'What staff can pick, details, where to buy', () => itemList(setup)],
-    ['Contacts and employees', 'Owners, repairs, suppliers, staff', () => contacts(setup)], ['Event calendar', 'Upload the year, add or change events', () => events(setup)], ['Forms', 'Add a form or put in a newer one', () => formSetup(setup)],
-    ['Lease details', 'Renewal dates and terms, admins only', () => leases(setup)], ['Register standards', 'How many of each bill every register holds', () => standards(setup)],
-    ['Safe cash targets', 'How many of each bill the safe should hold', () => targetForm(setup, total => savedNote(`The safe should hold ${total}.`))]].filter((x, i) => me.admin || [0, 2, 3].includes(i))
-    : [['Managers and laptops', 'Who is a manager, which laptops can close', () => levels(setup)], ['Register standards', 'How many of each bill every register holds', () => standards(setup)],
-      ['Safe cash targets', 'How many of each bill the safe should hold', () => targetForm(setup, total => savedNote(`The safe should hold ${total}.`))], ['Backups', 'Save a copy of everything, or put one back', () => backups(setup)]];
-  start('Setup', `<p class="muted">${!PRACTICE ? 'For admins only. Changes count from now on.' : me.admin ? 'Managers see only the supply list, the calendar and the forms here.' : 'Changes show up for everyone.'}</p><div class="rows">${all.map(([name, about], i) => `<button type="button" data-set="${i}"><span><b>${name}</b><small>${about}</small></span></button>`).join('')}</div>`, home);
+  // [name, about, open, managers too]
+  const all = [['Supply items and stores', 'What staff can pick, details, where to buy', () => itemList(setup), true], ['Contacts and employees', 'Owners, repairs, suppliers, staff', () => contacts(setup)],
+    ['Event calendar', 'Upload the year, add or change events', () => events(setup), true], ['Forms', 'Add a form or put in a newer one', () => formSetup(setup), true], ['Lease details', 'Renewal dates and terms, admins only', () => leases(setup)],
+    ...(PRACTICE ? [] : [['Managers and laptops', 'Who is a manager, which laptops can close', () => levels(setup)], ['Backups', 'Save a copy of everything, or put one back', () => backups(setup)]]),
+    ['Register standards', 'How many of each bill every register holds', () => standards(setup)], ['Safe cash targets', 'How many of each bill the safe should hold', () => targetForm(setup, total => savedNote(`The safe should hold ${total}.`))]].filter(x => me.admin || x[3]);
+  start('Setup', `<p class="muted">${me.admin ? 'Managers see only the supply list, the calendar and the forms here.' : 'Changes show up for everyone.'}</p><div class="rows">${all.map(([name, about], i) => `<button type="button" data-set="${i}"><span><b>${name}</b><small>${about}</small></span></button>`).join('')}</div>`, home);
   document.querySelectorAll('[data-set]').forEach(b => { b.onclick = all[b.dataset.set][2]; });
 }
 
@@ -224,8 +220,10 @@ if (PRACTICE) {
 
 // ---- With the shared database: signing in, and saying so when something doesn't get through ----
 function signIn(message = '') {
+  me.name = ''; me.role = 'staff';
   start('SE Operations', '<img class="logo" src="logo.png" alt="Style Encore"><div id="in"></div>');
   signInForm($('#in'), 'Use the same email and password as Backstock Manager. Forgot it? Ask an admin for a new link from there.', message, home);
+  $('#in').insertAdjacentHTML('beforeend', '<button type="button" class="plain" id="sos">Emergency numbers</button>'); $('#sos').onclick = () => emergency(() => signIn(message));
 }
 async function begin() {
   if (window.OPS_CONFIG.env !== 'live') { $('#practice').innerHTML = '<span>TEST · not the real records</span>'; $('#practice').hidden = false; }

@@ -1,7 +1,7 @@
 // The shared database. Same functions as data-practice.js, so the screens don't know the difference.
 // Who may do what, names, times and keeping earlier versions are all decided in the database (supabase/ops-01…), never here.
-import { supabaseApi } from './api.js?v=65';
-import { clean, safeBoxes, tidyClose } from './cash.js?v=65';
+import { supabaseApi } from './api.js?v=66';
+import { clean, safeBoxes, tidyClose } from './cash.js?v=66';
 const cfg = window.OPS_CONFIG ?? {}, sheet = location.pathname.includes('/closing/');
 // The closing page has its own sign-in, so a person signed in to the app on a store laptop doesn't become the laptop, or the other way round
 const api = supabaseApi(cfg, `ops-${sheet ? 'closing-' : ''}session-${cfg.env}`), run = api.run;
@@ -13,7 +13,7 @@ const fits = who => {
   if (!sheet && who.level === 'laptop') throw new Error('That is a store laptop\'s login. It only opens the closing page.');
 };
 export const session = {
-  on: true, signedIn: api.signedIn, signOut: api.signOut,
+  on: true, signedIn: api.signedIn, signOut: () => { me.name = ''; me.role = 'staff'; return api.signOut(); },
   signIn: async (email, password) => { await api.signIn(email, password); await session.enter(); },
   enter: async () => { const who = await run('ops_me'); try { fits(who); } catch (e) { await api.signOut(); throw Object.assign(e, { signedOut: true }); } me.name = who.name; me.role = who.level; }
 };
@@ -71,9 +71,43 @@ export async function saveSafe({ by, v, auto = false, laptop = '' }) {
 
 // Backups (ops-02)
 export const lastBackup = () => run('ops_last_backup');
-export const makeBackup = () => run('ops_make_backup');
+export const makeBackup = () => run('ops_make_backup', {}, { slow: true });
 export const backupSaved = (takenAt, closings) => run('ops_backup_saved', { p_taken_at: takenAt, p_closings: closings });
-export const loadBackup = file => run('ops_load_backup', { p_file: file });
+export const loadBackup = file => run('ops_load_backup', { p_file: file }, { slow: true });
+
+// The store's lists (ops-03). Each record has a number that goes up with every change (rev). It is sent back with a save, so an old copy never wipes what a colleague just did.
+const seen = new Map();   // the records as the screens got them
+const remember = list => { list.forEach(r => seen.set(r.id, r)); return list; };
+const list = async kind => remember(await run('ops_list', { p_kind: kind }));
+const byName = (a, b) => a.name.localeCompare(b.name);
+// what: names the thing for its mark, so one sent twice after a lost answer is saved once
+const change = async (f, args, opts) => { const saved = await run(f, { ...args, p_key: mark(f, args) }, opts); delete sent[f]; if (saved?.id) seen.set(saved.id, saved); return saved; };
+const save = (kind, { id = null, rev = null, ...p }, did) => change('ops_save', { p_kind: kind, p_id: id, p_rev: rev, p, ...(did ? { p_did: did } : {}) });
+
+export const getPeople = async kinds => (await list('person')).filter(p => kinds.includes(p.kind)).sort((a, b) => (b.phone === '911') - (a.phone === '911') || byName(a, b));
+export const savePerson = p => save('person', p);
+export const getEmergency = () => api.open('ops_emergency');
+export const getRequests = () => list('request');
+export const saveRequest = (r, did) => save('request', r, did);
+export const getNotices = () => list('notice');
+export const saveNotice = n => save('notice', n);
+export const getItems = async () => (await list('item')).sort(byName);
+export const saveItem = i => save('item', i);
+export const getLeases = () => list('lease');
+export const saveLease = l => save('lease', l);
+export const getUpkeep = () => list('upkeep');
+export const saveUpkeep = t => save('upkeep', t);
+const job = (id, what, p = {}) => change('ops_upkeep', { p_id: id, p_rev: seen.get(id)?.rev ?? null, p_what: what, p });
+export const logUpkeep = (id, { date, notes }) => job(id, 'log', { date, notes });
+export const dateUpkeep = (id, { next, plan }) => job(id, 'date', { next, plan });
+export const unlogUpkeep = id => job(id, 'unlog');
+export async function getEvents() { const events = await list('event'); return { events, updated: events.map(e => e.changed).filter(Boolean).sort((a, b) => b.at.localeCompare(a.at))[0] ?? null }; }
+export const saveEvents = events => change('ops_save_events', { p_list: events });
+export const saveEventNote = (id, staff) => run('ops_event_note', { p_id: id, p_was: seen.get(id)?.staff ?? '', p_text: staff });
+export const getForms = () => list('form');
+export async function getFormFile(id, v) { const t = atob(await run('ops_form_file', { p_form: id, p_v: v }, { slow: true })); return new Blob([Uint8Array.from(t, c => c.charCodeAt(0))], { type: 'application/pdf' }); }
+const base64 = file => new Promise((done, fail) => { const r = new FileReader(); r.onload = () => done(r.result.split(',')[1]); r.onerror = () => fail(new Error('The file could not be read. Please pick it again.')); r.readAsDataURL(file); });
+export const saveForm = async ({ id = null, rev = null, ...p }, pdf) => change('ops_save_form', { p_id: id, p_rev: rev, p, p_pdf: pdf ? await base64(pdf) : null }, { slow: true });
 
 export const getLevels = () => run('ops_levels');
 export const setManager = (id, on) => run('ops_set_manager', { p_staff: id, p_on: on });

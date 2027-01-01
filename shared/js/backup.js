@@ -1,7 +1,7 @@
 // Backups, for admins (setup file ops-02). Works like Backstock Manager's: the free Supabase plan keeps none, so an admin saves one.
 // Putting one back takes a step in Supabase on purpose.
-import { $, esc, start, screenNo, today, dayOf } from './ui.js?v=65';
-import { place, me, lastBackup, makeBackup, backupSaved, loadBackup } from './data.js?v=65';
+import { $, esc, start, screenNo, today, dayOf } from './ui.js?v=66';
+import { place, me, lastBackup, makeBackup, backupSaved, loadBackup } from './data.js?v=66';
 const DUE = 3, ASK = 5, ENV = window.OPS_CONFIG?.env;   // a button on Home after 3 days, a pop-up after 5, as in Backstock Manager
 const plural = (n, word) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
 const daysSince = at => Math.round((Date.parse(today()) - Date.parse(dayOf(at))) / 864e5), ago = at => { const n = daysSince(at); return n < 1 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`; };
@@ -23,11 +23,11 @@ export async function backupDue(box, home) {
 // On Home only, so it never interrupts a count. "Not now" keeps it quiet for the rest of the day on this phone.
 function popup(last, home) {
   const KEY = place('ops_backup_later'), now = `${today()} ${me.name}`; if (localStorage.getItem(KEY) === now || $('dialog')) return;
-  const d = document.createElement('dialog'); let go = false; d.className = 'popup'; d.setAttribute('aria-labelledby', 'popuptitle');
+  const d = document.createElement('dialog'); d.className = 'popup'; d.setAttribute('aria-labelledby', 'popuptitle');
   d.innerHTML = `<h2 id="popuptitle">Time for a backup</h2><p>${last ? `The last backup was <b>${ago(last.at)}</b>, by ${esc(last.by)}.` : 'No backup has been made yet.'} If something goes wrong, anything entered since then could be lost. It takes about a minute.</p>
     <button type="button" class="go" id="popgo">Back up now</button><button type="button" class="act" id="poplater">Not now</button>`;
-  document.body.append(d); d.onclose = () => { d.remove(); if (go) backups(home); else localStorage.setItem(KEY, now); };
-  d.querySelector('#popgo').onclick = () => { go = true; d.close(); }; d.querySelector('#poplater').onclick = () => d.close(); d.showModal();
+  const end = go => { if (!d.isConnected) return; d.remove(); if (go) backups(home); else localStorage.setItem(KEY, now); };   // at once: the browser's own close signal can come late
+  document.body.append(d); d.onclose = () => end(false); d.querySelector('#popgo').onclick = () => end(true); d.querySelector('#poplater').onclick = () => end(false); d.showModal();
 }
 // The Share sheet on an iPhone, a normal download elsewhere. false: they closed the Share sheet.
 async function handOver(file) {
@@ -38,7 +38,7 @@ const busy = async (b, job) => { const at = screenNo; $('#ask').innerHTML = ''; 
 
 export async function backups(back, said = '') {
   const at = start('Backups', `${said ? `<p class="note good" role="status">${esc(said)}</p>` : ''}<div id="last"><p class="muted">Loading…</p></div>
-    <p>A backup is one file with every closing, opening slip, safe count, target and laptop. Keep it in your OneDrive, and keep the last few. Don't share it: it has cash amounts and staff names in it.</p>
+    <p>A backup is one file with everything in this app: closings, safe counts, targets, requests, events, notices, contacts, lease details and uploaded forms. Keep it in your OneDrive, and keep the last few. Don't share it: it has cash amounts, lease terms and staff addresses in it.</p>
     <div id="ask"></div><div id="step"><button type="button" class="go" id="make">Make a backup</button></div>
     <p class="muted">Passwords are not in it. Backstock Manager has its own backup, so make both.</p>
     <h2>If something went wrong</h2><button type="button" class="act" id="putback">Put a backup back</button>`, back);
