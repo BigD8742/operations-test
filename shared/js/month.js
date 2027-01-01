@@ -1,9 +1,9 @@
 // A whole month of closings on one page, and the same month as an Excel file with a tab for each day, laid out like the closing spreadsheet (admins only, inside Closings).
 // It only reads. All sums come from cash.js; the formulas in the file are the spreadsheet's own, so it goes on working in Excel.
-import { $, esc, start, screenNo, today, full, handOver } from './ui.js?v=72';
-import { PRACTICE, getCloses } from './data.js?v=72';
-import { closing, dollars, missing, monthSum, opening, whole } from './cash.js?v=72';
-import { workbook, XLSX } from './xlsx.js?v=72';
+import { $, esc, start, screenNo, today, full, handOver } from './ui.js?v=73';
+import { PRACTICE, getCloses } from './data.js?v=73';
+import { closing, dollars, missing, monthSum, opening, whole } from './cash.js?v=73';
+import { workbook, XLSX } from './xlsx.js?v=73';
 
 const KIND = PRACTICE ? 'PRACTICE ' : window.OPS_CONFIG.env === 'live' ? '' : 'TEST ';
 const first = (ym, n) => { const [y, m] = ym.split('-').map(Number), d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; };

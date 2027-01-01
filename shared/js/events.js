@@ -1,7 +1,7 @@
 // The store's event calendar. Everyone reads it and can add a note; managers and admins upload, add, change and take off.
-import { $, esc, start, screenNo, today, day, dayOf } from './ui.js?v=72';
-import { me, getEvents, saveEvents, saveEventNote } from './data.js?v=72';
-import { decode, readCalendar, compareCalendar, applyCalendar } from './calendar.js?v=72';
+import { $, esc, start, keepFresh, screenNo, today, day, dayOf } from './ui.js?v=73';
+import { me, getEvents, saveEvents, saveEventNote } from './data.js?v=73';
+import { decode, readCalendar, compareCalendar, applyCalendar } from './calendar.js?v=73';
 
 const TYPES = ['Sales Event', 'Clearance', 'Buy Drive', 'Drop', 'Holiday', 'Other'];
 const at12 = d => `${d}T12:00`;
@@ -21,10 +21,13 @@ export async function nextEvent() {
 const COLORS = [['sales', 'Sales Event', /sales|drop/i], ['buy', 'Buy Drive', /buy/i], ['clear', 'Clearance', /clearance/i], ['other', 'Other', /./]];
 const color = e => COLORS.find(([, , is]) => is.test(e.type || 'x'))[0];
 const step = (m, n) => { const d = new Date(`${m}-15T12:00`); d.setMonth(d.getMonth() + n); return dayOf(d).slice(0, 7); };
-export async function events(back, view = { month: today().slice(0, 7) }) {   // view: the month, and the event that is open
-  const again = more => events(back, { ...view, ...more }), at = start('Events', '<p class="muted">Loading…</p>', back);
-  const { events: all, updated } = await getEvents();
-  if (at !== screenNo) return;
+// shown: what is on the screen now, when it only looks for news. Nothing moves unless something changed, and never while a note is being typed.
+export async function events(back, view = { month: today().slice(0, 7) }, shown = null) {   // view: the month, and the event that is open
+  const typing = () => !!$('#main textarea'); if (shown && typing()) return;
+  const again = more => events(back, { ...view, ...more }), at = shown ? screenNo : start('Events', '<p class="muted">Loading…</p>', back);
+  const got = await getEvents(), { events: all, updated } = got, text = today() + JSON.stringify(got);
+  if (at !== screenNo || (shown && (typing() || text === shown))) return;
+  const place = shown && { y: scrollY, words: $('#find').value, inFind: document.activeElement === $('#find'), open: [...document.querySelectorAll('#main details[open]')].map(d => [d.parentElement.id, d.dataset.event]) };
   const list = all.filter(e => !e.removed).sort(byDate), off = all.filter(e => e.removed).sort(byDate);
   $('#main').innerHTML = `<div id="monthly"><div class="month"><button type="button" class="act" id="prev">‹ Prev</button><b>${month(`${view.month}-15`)}</b><button type="button" class="act" id="after">Next ›</button></div>
     <p class="legend">${COLORS.map(([c, name]) => `<span class="${c}">${name}</span>`).join('')}</p></div><div id="found"></div>
@@ -43,7 +46,7 @@ export async function events(back, view = { month: today().slice(0, 7) }) {   //
       place.querySelector('textarea').focus();
       const redo = async () => { const y = scrollY; await again({ open: e.id }); scrollTo(0, y); };
       place.querySelector('[type=button]').onclick = redo;
-      place.firstChild.onsubmit = async x => { x.preventDefault(); try { await saveEventNote(e.id, place.querySelector('textarea').value.trim()); redo(); } catch (err) { place.querySelector('[data-ask]').innerHTML = `<p class="note" role="alert">Not saved. ${esc(err.message)}</p>`; } };
+      place.firstChild.onsubmit = async x => { x.preventDefault(); try { await saveEventNote(e.id, place.querySelector('textarea').value.trim(), e.staff ?? ''); redo(); } catch (err) { place.querySelector('[data-ask]').innerHTML = `<p class="note" role="alert">Not saved. ${esc(err.message)}</p>`; } };
     }; });
   };
   const fill = (box, l, none) => { box.innerHTML = l.map(card).join('') || none; wire(box); };
@@ -57,6 +60,11 @@ export async function events(back, view = { month: today().slice(0, 7) }) {   //
     if (words.length) fill($('#hits'), list.filter(hit), '<p class="muted">Nothing found.</p>'); else $('#hits').innerHTML = '';
   };
   if (me.manager) { $('#upload').onclick = () => upload(() => again()); $('#add').onclick = () => edit({ type: 'Sales Event', from: null }, () => again()); }
+  if (place) {   // the same search, open events and spot as before
+    if (place.words) { $('#find').value = place.words; $('#find').oninput(); } if (place.inFind) $('#find').focus();
+    document.querySelectorAll('#main details').forEach(d => { d.open = place.open.some(([box, id]) => box === d.parentElement.id && id === d.dataset.event); }); scrollTo(0, place.y);
+  }
+  keepFresh(() => events(back, view, text));
 }
 
 function edit(e, back) {

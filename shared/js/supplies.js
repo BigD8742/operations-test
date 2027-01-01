@@ -1,6 +1,6 @@
 // The supply items, where to buy them, and the order list.
-import { $, esc, start, screenNo, day, webLink, reach } from './ui.js?v=72';
-import { me, getItems, saveItem, getRequests, saveRequest, getPeople } from './data.js?v=72';
+import { $, esc, start, screenNo, day, webLink, reach } from './ui.js?v=73';
+import { me, getItems, saveItem, getRequests, saveRequest, getPeople } from './data.js?v=73';
 
 const NOWHERE = 'Store not set';
 export const waiting = r => r.kind === 'supply' && !r.removed && r.step < 2;

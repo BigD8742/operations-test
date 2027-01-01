@@ -1,7 +1,7 @@
 // The shared database. Same functions as data-practice.js, so the screens don't know the difference.
 // Who may do what, names, times and keeping earlier versions are all decided in the database (supabase/ops-01…), never here.
-import { supabaseApi } from './api.js?v=72';
-import { clean, safeBoxes, tidyClose } from './cash.js?v=72';
+import { supabaseApi } from './api.js?v=73';
+import { clean, safeBoxes, tidyClose } from './cash.js?v=73';
 const cfg = window.OPS_CONFIG ?? {}, sheet = location.pathname.includes('/closing/');
 // The closing page has its own sign-in, so a person signed in to the app on a store laptop doesn't become the laptop, or the other way round
 const api = supabaseApi(cfg, `ops-${sheet ? 'closing-' : ''}session-${cfg.env}`), run = api.run;
@@ -103,7 +103,7 @@ export const dateUpkeep = (id, { next, plan }) => job(id, 'date', { next, plan }
 export const unlogUpkeep = id => job(id, 'unlog');
 export async function getEvents() { const events = await list('event'); return { events, updated: events.map(e => e.changed).filter(Boolean).sort((a, b) => b.at.localeCompare(a.at))[0] ?? null }; }
 export const saveEvents = events => change('ops_save_events', { p_list: events });
-export const saveEventNote = (id, staff) => run('ops_event_note', { p_id: id, p_was: seen.get(id)?.staff ?? '', p_text: staff });
+export const saveEventNote = (id, staff, was) => run('ops_event_note', { p_id: id, p_was: was, p_text: staff });   // was: the note they started from
 export const getForms = () => list('form');
 export async function getFormFile(id, v) { const t = atob(await run('ops_form_file', { p_form: id, p_v: v }, { slow: true })); return new Blob([Uint8Array.from(t, c => c.charCodeAt(0))], { type: 'application/pdf' }); }
 const base64 = file => new Promise((done, fail) => { const r = new FileReader(); r.onload = () => done(r.result.split(',')[1]); r.onerror = () => fail(new Error('The file could not be read. Please pick it again.')); r.readAsDataURL(file); });

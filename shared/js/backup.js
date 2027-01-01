@@ -1,7 +1,7 @@
 // Backups, for admins (setup file ops-02). Works like Backstock Manager's: the free Supabase plan keeps none, so an admin saves one.
 // Putting one back takes a step in Supabase on purpose.
-import { $, esc, start, screenNo, today, dayOf, apple, handOver } from './ui.js?v=72';
-import { place, me, lastBackup, makeBackup, backupSaved, loadBackup } from './data.js?v=72';
+import { $, esc, start, screenNo, today, dayOf, apple, handOver } from './ui.js?v=73';
+import { place, me, lastBackup, makeBackup, backupSaved, loadBackup } from './data.js?v=73';
 const DUE = 3, ASK = 5, ENV = window.OPS_CONFIG?.env;   // a button on Home after 3 days, a pop-up after 5, as in Backstock Manager
 const plural = (n, word) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
 const daysSince = at => Math.round((Date.parse(today()) - Date.parse(dayOf(at))) / 864e5), ago = at => { const n = daysSince(at); return n < 1 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`; };
