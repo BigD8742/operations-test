@@ -1,19 +1,19 @@
 // SE Operations app: Home, Setup, the cash count and signing in. The other screens have their own files.
-import { $, esc, start, keepFresh, screenNo, goDown, savedNote, unsavedNote } from './ui.js?v=66';
-import { requests, openRequests } from './requests.js?v=66';
-import { showUpkeep } from './upkeep.js?v=66';
-import { leases, showLeases } from './leases.js?v=66';
-import { closings, lastClosing, standards } from './close.js?v=66';
-import { board, showNotices } from './notices.js?v=66';
-import { itemList } from './supplies.js?v=66';
-import { events, nextEvent } from './events.js?v=66';
-import { SHEET, formList, formSetup } from './forms.js?v=66';
-import { contacts, emergency } from './contacts.js?v=66';
-import { MONEY, cents, clean, estimate, compare, dollars, totalOf, whole } from './cash.js?v=66';
-import { signInForm } from './signin.js?v=66';
-import { levels } from './levels.js?v=66';
-import { backups, backupDue } from './backup.js?v=66';
-import { PRACTICE, place, session, me, getCash, saveCount, saveTargets, markBankRun, clearCount } from './data.js?v=66';
+import { $, esc, start, keepFresh, screenNo, goDown, savedNote, unsavedNote } from './ui.js?v=69';
+import { requests, openRequests } from './requests.js?v=69';
+import { showUpkeep } from './upkeep.js?v=69';
+import { leases, showLeases } from './leases.js?v=69';
+import { closings, lastClosing, standards } from './close.js?v=69';
+import { board, showNotices } from './notices.js?v=69';
+import { itemList } from './supplies.js?v=69';
+import { events, nextEvent } from './events.js?v=69';
+import { SHEET, formList, formSetup } from './forms.js?v=69';
+import { contacts, emergency } from './contacts.js?v=69';
+import { MONEY, cents, clean, estimate, compare, dollars, totalOf, whole } from './cash.js?v=69';
+import { signInForm } from './signin.js?v=69';
+import { levels } from './levels.js?v=69';
+import { backups, backupDue } from './backup.js?v=69';
+import { PRACTICE, place, session, me, getCash, saveCount, saveTargets, markBankRun, clearCount } from './data.js?v=69';
 const CASH = '<span class="ic gold" aria-hidden="true"><svg viewBox="0 0 32 32"><rect x="3" y="8" width="26" height="16" rx="2"/><circle cx="16" cy="16" r="4"/><path d="M7.500 16h.01M24.500 16h.01"/></svg></span>';
 const PHONE = '<span class="ic coral" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M9 4l5 7-3 3c1.500 3 4 5.500 7 7l3-3 7 5c-1 4-4 5-6 5C12 28 4 20 4 10c0-2 1-5 5-6z"/></svg></span>';
 const TOOL = '<span class="ic plum" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M20 5a7 7 0 0 0-8 9L4 22a4 4 0 0 0 6 6l8-8a7 7 0 0 0 9-8l-4 4-5-1-1-5z"/></svg></span>';
@@ -30,7 +30,7 @@ ${me.admin ? `      <button type="button" id="closing">${CASH}<span><b>Closings<
       <button type="button" id="board">${PIN}<span><b>Notice board</b><small>Post or read notices</small></span></button>
       <button type="button" id="contacts">${PHONE}<span><b>Contacts</b><small>Emergency, owners, repairs, suppliers</small></span></button>
     <button type="button" id="forms">${SHEET}<span><b>Print a form</b><small>Blank store forms, always the newest</small></span></button>
-    ${me.manager ? `<button type="button" id="setup">${GEAR}<span><b>Setup</b><small>${me.admin ? 'Supplies, people, calendar, forms, targets' : 'Supply list, calendar and forms'}</small></span></button>` : ''}</div>${PRACTICE ? '' : `<p class="muted who">Signed in as ${esc(me.name)} <button type="button" id="out">Sign out</button></p>`}`);
+    ${me.manager ? `<button type="button" id="setup">${GEAR}<span><b>Setup</b><small>${me.admin ? 'Supplies, people, calendar, forms, targets' : 'Supplies, people, calendar and forms'}</small></span></button>` : ''}</div>${PRACTICE ? '' : `<p class="muted who">Signed in as ${esc(me.name)} <button type="button" id="out">Sign out</button></p>`}`);
   const box = $('#bank'), small = $('#counted'), closed = $('#closed'), waiting = $('#waiting'), next = $('#next');
   const look = () => Promise.all([bankCard(box, small), closed && lastClosing().then(t => { if (t) closed.textContent = t; }), !PRACTICE && me.admin && backupDue($('#backupdue'), home),
     showNotices($('#notices')), showUpkeep($('#upkeep'), () => requests(home, 'upkeep')), showLeases($('#leases'), () => leases(home)),
@@ -45,11 +45,11 @@ ${me.admin ? `      <button type="button" id="closing">${CASH}<span><b>Closings<
 // Everything that can be set (managers: the supply list, the calendar and the forms), in one place, like the old app's Setup tab. Each is also where it is used.
 function setup() {
   // [name, about, open, managers too]
-  const all = [['Supply items and stores', 'What staff can pick, details, where to buy', () => itemList(setup), true], ['Contacts and employees', 'Owners, repairs, suppliers, staff', () => contacts(setup)],
+  const all = [['Supply items and stores', 'What staff can pick, details, where to buy', () => itemList(setup), true], ['Contacts and employees', 'Owners, repairs, suppliers, staff', () => contacts(setup), true],
     ['Event calendar', 'Upload the year, add or change events', () => events(setup), true], ['Forms', 'Add a form or put in a newer one', () => formSetup(setup), true], ['Lease details', 'Renewal dates and terms, admins only', () => leases(setup)],
     ...(PRACTICE ? [] : [['Managers and laptops', 'Who is a manager, which laptops can close', () => levels(setup)], ['Backups', 'Save a copy of everything, or put one back', () => backups(setup)]]),
     ['Register standards', 'How many of each bill every register holds', () => standards(setup)], ['Safe cash targets', 'How many of each bill the safe should hold', () => targetForm(setup, total => savedNote(`The safe should hold ${total}.`))]].filter(x => me.admin || x[3]);
-  start('Setup', `<p class="muted">${me.admin ? 'Managers see only the supply list, the calendar and the forms here.' : 'Changes show up for everyone.'}</p><div class="rows">${all.map(([name, about], i) => `<button type="button" data-set="${i}"><span><b>${name}</b><small>${about}</small></span></button>`).join('')}</div>`, home);
+  start('Setup', `<p class="muted">${me.admin ? 'Managers see only the supply list, contacts, the calendar and the forms here.' : 'Changes show up for everyone.'}</p><div class="rows">${all.map(([name, about], i) => `<button type="button" data-set="${i}"><span><b>${name}</b><small>${about}</small></span></button>`).join('')}</div>`, home);
   document.querySelectorAll('[data-set]').forEach(b => { b.onclick = all[b.dataset.set][2]; });
 }
 

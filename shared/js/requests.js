@@ -1,8 +1,8 @@
 // Requests: supplies and maintenance in one place. Everyone sees what was already asked for.
-import { $, esc, start, screenNo, day } from './ui.js?v=66';
-import { me, getItems, getRequests, saveRequest } from './data.js?v=66';
-import { upkeep } from './upkeep.js?v=66';
-import { orderList, itemList, waiting } from './supplies.js?v=66';
+import { $, esc, start, screenNo, day } from './ui.js?v=69';
+import { me, getItems, saveItem, getRequests, saveRequest } from './data.js?v=69';
+import { upkeep } from './upkeep.js?v=69';
+import { orderList, itemList, waiting } from './supplies.js?v=69';
 
 const KINDS = {
   supply: { name: 'Supplies', add: 'Ask for a supply', send: 'Send request', steps: ['Needed', 'Ordered', 'Received'], what: 'What do we need?', extra: ['amount', 'How many?'] },
@@ -55,7 +55,8 @@ export async function requests(back, kind = 'supply', said = '') {
 function formHtml(kind, items, open, r) {
   const k = KINDS[kind], asked = new Set(open.filter(x => x !== r).map(x => x.item)), other = r && !r.item;
   const what = `<label class="field"${kind === 'supply' ? ' id="typed" hidden' : ''}>${k.what}<input name="what" maxlength="120" autocomplete="off" value="${esc(other || kind === 'repair' ? r?.what : '')}"></label>`;
-  return `<form id="new">${kind === 'supply' ? `<label class="field">Item<select id="pick"><option value="">Pick an item</option>${items.filter(i => i.active || i.id === r?.item).map(i => `<option value="${i.id}"${i.id === r?.item ? ' selected' : ''}>${esc(i.name)}${asked.has(i.id) ? ' (already asked for)' : ''}</option>`).join('')}<option value="other"${other ? ' selected' : ''}>Something else (type it)</option></select></label><div id="about"></div>` : ''}${what}
+  return `<form id="new">${kind === 'supply' ? `<label class="field">Item<select id="pick"><option value="">Pick an item</option>${items.filter(i => i.active || i.id === r?.item).map(i => `<option value="${i.id}"${i.id === r?.item ? ' selected' : ''}>${esc(i.name)}${asked.has(i.id) ? ' (already asked for)' : ''}</option>`).join('')}<option value="other"${other ? ' selected' : ''}>Something else (type it)</option>${me.manager ? '<option value="add">+ Add a new item</option>' : ''}</select></label><div id="about"></div>
+    ${me.manager ? '<div id="adding" class="panel" hidden><label class="field first">New item<input name="newname" maxlength="120" autocomplete="off"></label><label class="field">Details <small>size, color, item number</small><input name="newnotes" maxlength="120" autocomplete="off"></label><button type="button" class="act" id="additem">Add to the list</button></div>' : ''}` : ''}${what}
     <label class="field">${k.extra[1]} <small>(if it helps)</small><input name="extra" maxlength="60" autocomplete="off" value="${esc(r?.extra)}"></label>
     <label class="field">Notes <small>(optional)</small><textarea name="notes" rows="2" maxlength="500">${esc(r?.notes)}</textarea></label>
     <label class="check"><input type="checkbox" name="urgent"${r?.urgent ? ' checked' : ''}> <span>Urgent${kind === 'repair' ? '<small>For danger or flooding, call too. See Contacts</small>' : ''}</span></label><div id="ask"></div><button class="go">${r ? 'Save' : k.send}</button></form>`;
@@ -66,16 +67,27 @@ function wireForm(kind, items, open, r, done) {
   if (pick) {
     const show = () => {
       const i = itemOf(), already = i && open.find(x => x !== r && x.item === i.id);
-      $('#typed').hidden = pick.value !== 'other'; $('#ask').innerHTML = '';
+      $('#typed').hidden = pick.value !== 'other'; if ($('#adding')) $('#adding').hidden = pick.value !== 'add'; $('#ask').innerHTML = '';
       $('#about').innerHTML = `${i?.notes ? `<p class="muted">${esc(i.notes)}</p>` : ''}${already ? `<p class="note ask">Already ${already.step ? 'ordered' : 'asked for'} on ${day(already.log.at(-1).at)}${already.extra ? ` (${esc(already.extra)})` : ''}. Only send this if you need more.</p>` : ''}`;
     };
-    pick.onchange = () => { show(); if (pick.value === 'other') f.elements.what.focus(); }; show();
+    pick.onchange = () => { show(); if (pick.value === 'other') f.elements.what.focus(); if (pick.value === 'add') f.elements.newname.focus(); }; show();
+    if ($('#additem')) { $('#additem').onclick = async () => { const b = $('#additem'); if (b.disabled) return; b.disabled = true; try { if (await addItem()) show(); } catch (e) { say(`Not saved. ${e.message}`); } finally { b.disabled = false; } };
+      f.elements.newname.onkeydown = f.elements.newnotes.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#additem').click(); } }; }
+  }
+  // Managers and admins: a new item goes on the supply list and is picked for this request. Store and link can follow later. One that is already there is picked, or put back on the list.
+  async function addItem() {
+    const name = f.elements.newname.value.trim(), notes = f.elements.newnotes.value.trim(); if (!name) { say('Please type the new item.'); return null; }
+    const there = items.find(i => i.name.toLowerCase() === name.toLowerCase()), saved = there?.active ? there : await saveItem({ ...(there ?? { name, source: '', link: '', lead: '', notes: '' }), ...(notes ? { notes } : {}), active: true });
+    if (there) items[items.indexOf(there)] = saved; else items.push(saved);
+    if (![...pick.options].some(o => o.value === String(saved.id))) { const o = new Option(saved.name, saved.id); pick.insertBefore(o, pick.querySelector('[value=other]')); }
+    pick.value = String(saved.id); f.elements.newname.value = f.elements.newnotes.value = ''; return saved;
   }
   f.onsubmit = async e => {
     e.preventDefault();
-    const v = new FormData(f), item = itemOf(), what = item ? item.name : pick && pick.value !== 'other' ? '' : v.get('what').trim(), go = f.querySelector('.go');
+    const go = f.querySelector('.go'); if (go.disabled) return;
+    if (pick?.value === 'add') { go.disabled = true; try { if (!await addItem()) return; } catch (err) { return say(`Not saved. ${err.message}`); } finally { go.disabled = false; } }
+    const v = new FormData(f), item = itemOf(), what = item ? item.name : pick && pick.value !== 'other' ? '' : v.get('what').trim();
     if (!what) return say(pick && !pick.value ? 'Please pick an item first.' : kind === 'supply' ? 'Please type what we need.' : 'Please type what needs fixing.');
-    if (go.disabled) return;
     go.disabled = true;
     try { await saveRequest({ ...(r ?? { kind, step: 0 }), what, item: item?.id ?? null, extra: v.get('extra').trim(), notes: v.get('notes').trim(), urgent: v.has('urgent') }, r ? 'Changed' : 'Asked'); done(what); }
     catch (err) { go.disabled = false; say(`Not saved. ${err.message}`); }

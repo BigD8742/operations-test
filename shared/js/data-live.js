@@ -1,7 +1,7 @@
 // The shared database. Same functions as data-practice.js, so the screens don't know the difference.
 // Who may do what, names, times and keeping earlier versions are all decided in the database (supabase/ops-01…), never here.
-import { supabaseApi } from './api.js?v=66';
-import { clean, safeBoxes, tidyClose } from './cash.js?v=66';
+import { supabaseApi } from './api.js?v=69';
+import { clean, safeBoxes, tidyClose } from './cash.js?v=69';
 const cfg = window.OPS_CONFIG ?? {}, sheet = location.pathname.includes('/closing/');
 // The closing page has its own sign-in, so a person signed in to the app on a store laptop doesn't become the laptop, or the other way round
 const api = supabaseApi(cfg, `ops-${sheet ? 'closing-' : ''}session-${cfg.env}`), run = api.run;

@@ -1,6 +1,6 @@
 // The only place the screens get and save records. Practice mode: made-up numbers in this browser (data-practice.js). Otherwise the shared database (data-live.js).
-import * as practice from './data-practice.js?v=66';
-import * as live from './data-live.js?v=66';
+import * as practice from './data-practice.js?v=69';
+import * as live from './data-live.js?v=69';
 export const PRACTICE = window.OPS_CONFIG?.practice !== false;
 const d = PRACTICE ? practice : live;
 // Unsent work kept on the phone or laptop. The practice, test and real app can share a web address, so each has its own.

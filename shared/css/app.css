@@ -140,3 +140,5 @@ button.notice { display: block; width: 100%; border-width: 0 0 0 6px; border-col
 #backupdue .rows { margin-bottom: 14px; } #last .big { margin-bottom: 14px; } #last .big b, #found .big b { font-size: 20px; } #found .big { margin-bottom: 14px; } #step .act, #poplater, #putback { width: 100%; } #sure .go { margin-bottom: 10px; }
 #found code { display: inline-block; margin: 4px 0; padding: 6px 8px; border-radius: 8px; background: #fff; border: 1px solid var(--line); font-size: 15px; overflow-wrap: anywhere; user-select: all; } #found li { margin: 8px 0; } #file { width: 100%; padding: 12px 10px; }
 .popup { width: min(400px, calc(100vw - 32px)); padding: 20px; border: 0; border-radius: 20px; background: var(--card); color: var(--ink); box-shadow: 0 12px 40px #0006; } .popup::backdrop { background: #0008; } .popup h2 { margin: 0 0 8px; } .popup .go { margin-bottom: 10px; }
+/* The title and the Back button stay at the top while the screen scrolls (not on Home, which has no Back) */
+#top:has(#back) { position: sticky; top: 0; z-index: 4; } html:has(#back) { scroll-padding-top: 84px; }

@@ -1,6 +1,6 @@
 // Practice mode: made-up numbers, saved in this browser alone. The same functions as data-live.js, which talks to the shared database.
-import { plusMonths, dayOf } from './ui.js?v=66';
-import { clean, safeBoxes, tidyClose } from './cash.js?v=66';
+import { plusMonths, dayOf } from './ui.js?v=69';
+import { clean, safeBoxes, tidyClose } from './cash.js?v=69';
 const KEY = 'ops_practice';
 const MADE_UP = { targets: { d20: 10, d10: 10, d5: 20, d1: 50, qtrs: 4, dimes: 2, nkls: 2, pennies: 2 }, counts: [], requests: [], notices: [], events: { events: [], updated: null }, forms: [], leases: [], closes: [], slips: [], closing: {   // made-up standards; the owner types the real ones in Setup
   stations: [{ id: 1, name: 'POS 1', backup: true, standard: { 5000: 1, 2000: 5, 1000: 5, 500: 5, 100: 20 } }, { id: 2, name: 'POS 2', standard: { 5000: 1, 2000: 10, 1000: 5, 500: 10, 100: 30 } }, { id: 3, name: 'POS 3', standard: { 5000: 1, 2000: 10, 1000: 5, 500: 10, 100: 30 } }],
@@ -47,12 +47,15 @@ export async function saveTargets(targets) {   // the latest count is worked out
 
 // Everyone sees employees' name, phone, email and address. Notes about them go to admins only: the database must leave them out as well, hiding them on the screen is not enough.
 export async function getPeople(kinds) {
-  return read().people.filter(p => kinds.includes(p.kind) && (p.active || me.admin)).map(p => { if (p.kind !== 'employee' || me.admin) return p; const { notes, ...open } = p; return open; }).sort((a, b) => (b.phone === '911') - (a.phone === '911') || a.name.localeCompare(b.name));
+  return read().people.filter(p => kinds.includes(p.kind) && (me.admin || !p.private) && (p.active || me.manager)).map(p => { if (p.kind !== 'employee' || me.admin) return p; const { notes, ...open } = p; return open; }).sort((a, b) => (b.phone === '911') - (a.phone === '911') || a.name.localeCompare(b.name));
 }
 export const getEmergency = () => getPeople(['emergency']);
 export async function savePerson(p) {   // removed people are only marked, so they can be put back
-  if (!me.admin) throw new Error('Only an admin can change contacts.');
+  if (!me.manager) throw new Error('Only a manager or an admin can change contacts.');
   const d = read(), i = d.people.findIndex(x => x.id === p.id);
+  if (d.people[i]?.private && !me.admin) throw new Error('That was not found. Go back and look again.');
+  p = { ...p, private: me.admin && p.kind !== 'emergency' && !!p.private };   // "Admins only": the database never sends it to anyone else
+  if (p.kind === 'employee' && !me.admin) p = { ...p, notes: d.people[i]?.notes ?? '' };   // a manager never sees these notes, so they stay as they were
   if (i >= 0 && p.kind === 'supplier' && d.people[i].name !== p.name) d.items.forEach(x => { if (x.source === d.people[i].name) x.source = p.name; });   // items follow a renamed supplier
   if (i >= 0) d.people[i] = p; else d.people.push({ ...p, id: Math.max(0, ...d.people.map(x => x.id)) + 1 });
   write(d);

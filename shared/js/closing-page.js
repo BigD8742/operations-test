@@ -1,9 +1,9 @@
 // The store laptop's closing page, on its own link (/closing/), laid out like the closing spreadsheet. Saving sends the day to the app, where managers and admins read it.
 // Unfinished work stays on the laptop. All math is closing() in cash.js.
-import { esc, today, full } from './ui.js?v=66';
-import { signInForm, eye, wireEye } from './signin.js?v=66';
-import { PRACTICE, place, session, me, getClosing, saveClose, undoClose, savedClose, closers, closeDays, closeFor, slipFor, saveSlip, safeFor, saveSafe } from './data.js?v=66';
-import { addUp, closing, closeBoxes, dollars, missing, opening, typedOk, whole } from './cash.js?v=66';
+import { esc, today, full } from './ui.js?v=69';
+import { signInForm, eye, wireEye } from './signin.js?v=69';
+import { PRACTICE, place, session, me, getClosing, saveClose, undoClose, savedClose, closers, closeDays, closeFor, slipFor, saveSlip, safeFor, saveSafe } from './data.js?v=69';
+import { addUp, closing, closeBoxes, dollars, missing, opening, typedOk, whole } from './cash.js?v=69';
 
 const KEY = place('ops_close_drafts'), SLIP = place('ops_slip_draft'), KIND = PRACTICE ? 'practice' : window.OPS_CONFIG.env === 'live' ? '' : 'test', LINES = 40, $ = s => document.querySelector(s), all = s => [...document.querySelectorAll(s)];
 const blank = date => ({ date, by: '', v: {}, buys: [], notes: '', savedAt: null, done: true, changed: false });
@@ -40,6 +40,15 @@ let turn = 0, timer = 0;
 const unsay = () => $('#done')?.remove(), sayDone = (what, more = '') => { unsay(); document.body.insertAdjacentHTML('beforeend', `<div id="done" role="status"><b>✓ ${what} saved ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</b>${more ? `<span>${esc(more)}</span>` : ''}</div>`); };
 // The same box in orange when a Save button could not finish yet (owner, on the store laptops: "nothing happened")
 const sayStop = (head, words) => { unsay(); document.body.insertAdjacentHTML('beforeend', `<div id="done" class="stop" role="alert"><b>${esc(head)}</b><span>${esc(words)}</span></div>`); };
+// The sheet grows or shrinks to fill the width of the laptop: the whole sheet if it stays easy to read, else up to the standards, else up to the buys. The rest is a scroll to the right, as in Excel.
+function fit() {
+  const sheet = $('#sheet'); if (!sheet) return;
+  sheet.style.setProperty('--fit', 1); const wide = document.documentElement.clientWidth - 4, left = sheet.getBoundingClientRect().left;
+  const sizes = ['.req.last', '.std', '.buys'].map(s => $(s)).filter(Boolean).map(e => wide / (e.getBoundingClientRect().right - left + 16));
+  sheet.style.setProperty('--fit', Math.min(1.8, Math.floor((sizes.find(n => n >= .88) ?? 1) * 1000) / 1000));
+}
+addEventListener('resize', fit);
+
 async function draw(date = today(), fixing = false, quiet = false) {   // quiet: nobody asked for it, so it gives way to whoever has started typing
   clearTimeout(timer); await now?.auto?.();
   const mine = ++turn, [base, names, days, rec, safe, seen] = await Promise.all([getClosing(), closers(), closeDays(), closeFor(date), safeFor(date), news(date)]);
@@ -162,7 +171,7 @@ async function draw(date = today(), fixing = false, quiet = false) {   // quiet:
   all('[data-slip]').forEach(i => { i.value = sv[i.dataset.slip] ?? ''; i.readOnly = !slipOpen; });
   grow(); if (ro) all('[data-v], [data-buy], [data-pos], #by, #notes').forEach(i => { i.readOnly = true; i.classList.add('ro'); });
   if (date !== today()) all('[data-v^="safe."]').forEach(i => { i.readOnly = true; i.classList.add('ro'); });   // a safe count is always of now
-  all('td input').forEach(i => { i.dataset.was = i.value; }); show();
+  all('td input').forEach(i => { i.dataset.was = i.value; }); show(); fit();
 
   now.checked = () => { checked = true; show(); };
   form.addEventListener('focusin', e => { if (e.target.closest('td')) { e.target.dataset.was = e.target.value = plain(e.target.value); e.target.select(); show(); } });
