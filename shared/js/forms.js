@@ -1,7 +1,7 @@
 // Print a form: the forms that came with the app, and the PDFs managers and admins put in.
-import { $, esc, start, screenNo, day, dayOf, today, full } from './ui.js?v=63';
-import { datedPdf } from './dated-pdf.js?v=63';
-import { me, getForms, saveForm, getFormFile } from './data.js?v=63';
+import { $, esc, start, screenNo, day, dayOf, today, full } from './ui.js?v=64';
+import { datedPdf } from './dated-pdf.js?v=64';
+import { me, getForms, saveForm, getFormFile } from './data.js?v=64';
 const PRACTICE = window.OPS_CONFIG.practice;
 export const SHEET = '<span class="ic" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M7 3h13l5 5v21H7z"/><path d="M20 3v5h5M11 14h10M11 19h10M11 24h6"/></svg></span>';
 

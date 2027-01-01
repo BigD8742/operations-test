@@ -1,9 +1,9 @@
 // The store laptop's closing page, on its own link (/closing/), laid out like the closing spreadsheet. Saving sends the day to the app, where managers and admins read it.
 // Unfinished work stays on the laptop. All math is closing() in cash.js.
-import { esc, today, full } from './ui.js?v=63';
-import { signInForm, eye, wireEye } from './signin.js?v=63';
-import { PRACTICE, place, session, me, getClosing, saveClose, undoClose, savedClose, closers, closeDays, closeFor, slipFor, saveSlip, safeFor, saveSafe } from './data.js?v=63';
-import { addUp, closing, closeBoxes, dollars, missing, opening, typedOk, whole } from './cash.js?v=63';
+import { esc, today, full } from './ui.js?v=64';
+import { signInForm, eye, wireEye } from './signin.js?v=64';
+import { PRACTICE, place, session, me, getClosing, saveClose, undoClose, savedClose, closers, closeDays, closeFor, slipFor, saveSlip, safeFor, saveSafe } from './data.js?v=64';
+import { addUp, closing, closeBoxes, dollars, missing, opening, typedOk, whole } from './cash.js?v=64';
 
 const KEY = place('ops_close_drafts'), SLIP = place('ops_slip_draft'), KIND = PRACTICE ? 'practice' : window.OPS_CONFIG.env === 'live' ? '' : 'test', LINES = 40, $ = s => document.querySelector(s), all = s => [...document.querySelectorAll(s)];
 const blank = date => ({ date, by: '', v: {}, buys: [], notes: '', savedAt: null, done: true, changed: false });
@@ -38,6 +38,8 @@ const laptop = localStorage.getItem(place('ops_laptop')) ?? `${Date.now()}-${Mat
 let turn = 0, timer = 0;
 // After a Save button: a big green note that stays until somebody types or opens another day (owner: "it looks like nothing happened")
 const unsay = () => $('#done')?.remove(), sayDone = (what, more = '') => { unsay(); document.body.insertAdjacentHTML('beforeend', `<div id="done" role="status"><b>✓ ${what} saved ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</b>${more ? `<span>${esc(more)}</span>` : ''}</div>`); };
+// The same box in orange when a Save button could not finish yet (owner, on the store laptops: "nothing happened")
+const sayStop = (head, words) => { unsay(); document.body.insertAdjacentHTML('beforeend', `<div id="done" class="stop" role="alert"><b>${esc(head)}</b><span>${esc(words)}</span></div>`); };
 async function draw(date = today(), fixing = false, quiet = false) {   // quiet: nobody asked for it, so it gives way to whoever has started typing
   clearTimeout(timer); await now?.auto?.();
   const mine = ++turn, [base, names, days, rec, safe, seen] = await Promise.all([getClosing(), closers(), closeDays(), closeFor(date), safeFor(date), news(date)]);
@@ -252,16 +254,16 @@ async function draw(date = today(), fixing = false, quiet = false) {   // quiet:
   $('#print').onclick = () => print();
   if (!ro) $('#fresh').onclick = e => { const b = e.target; if (!isBlank(c) && (c.changed || !c.done) && b.textContent === word) { b.textContent = fix ? 'Really cancel?' : rec?.finished ? 'Really undo?' : 'Really clear it?'; b.classList.add('danger'); setTimeout(() => { if (b.isConnected) { b.textContent = word; b.classList.remove('danger'); } }, 4000); return; } clearTimeout(timer); c.changed = false; settle(); undoClose(date).then(() => goTo(date)); };
   if (slipOpen) $('#saveslip').onclick = async () => {
-    try { clearTimeout(timer); await running; const n = edits; await saveSlip({ date: from, by: $('#slipby').value, v: sv, laptop }); if (edits === n) { slipChanged = false; localStorage.removeItem(SLIP); } await draw(date); $('.slip').open = true; text1('#slipsay', 'Saved.'); sayDone('Opening slip'); } catch (x) { if (x.signedOut) return signIn(x.message); soon(); text1('#slipsay', x.message); $('#slipby').focus(); }
+    try { clearTimeout(timer); await running; const n = edits; await saveSlip({ date: from, by: $('#slipby').value, v: sv, laptop }); if (edits === n) { slipChanged = false; localStorage.removeItem(SLIP); } await draw(date); $('.slip').open = true; text1('#slipsay', 'Saved.'); sayDone('Opening slip'); } catch (x) { if (x.signedOut) return signIn(x.message); soon(); text1('#slipsay', x.message); $('#slipby').focus(); sayStop('Opening slip not finished yet', x.message); }
   };
   if ($('#savesafe')) $('#savesafe').onclick = async () => {
-    try { clearTimeout(timer); await running; const n = edits; await saveSafe({ by: $('#safeby').value, v: c.v, laptop }); c.safeChanged = edits !== n; settle(); await draw(date); sayDone('Safe count'); } catch (x) { if (x.signedOut) return signIn(x.message); soon(); text1('#safesay', x.message); }
+    try { clearTimeout(timer); await running; const n = edits; await saveSafe({ by: $('#safeby').value, v: c.v, laptop }); c.safeChanged = edits !== n; settle(); await draw(date); sayDone('Safe count'); } catch (x) { if (x.signedOut) return signIn(x.message); soon(); text1('#safesay', x.message); sayStop('Safe count not finished yet', x.message); }
   };
   form.onsubmit = async e => {
-    e.preventDefault(); if (ro) return; hidePw(); clearTimeout(timer); const b = $('#save'), yes = b.classList.contains('danger'), ask = (words, button) => { told = words; b.textContent = button; b.classList.add('danger'); show(); };
-    if ($('#fixmail') && !($('#fixmail').value.trim() && $('#fixpw').value)) { told = 'A manager or an admin types their email and password at the top to save a correction.'; show(); $('#fixmail').focus(); return; }
-    if ($('#fixby') && !$('#fixby').value.trim()) { told = 'Who is correcting it? Type your name at the top.'; show(); $('#fixby').focus(); return; }
-    if (!c.by.trim()) { told = 'Who closed? Type a name at the top.'; show(); $('#by').focus(); return; }
+    e.preventDefault(); if (ro) return; hidePw(); clearTimeout(timer); const b = $('#save'), yes = b.classList.contains('danger'), ask = (words, button) => { told = words; b.textContent = button; b.classList.add('danger'); show(); sayStop(button === 'Save anyway' ? 'Not finished yet' : 'Not saved yet', words.replace('Not finished yet. ', '')); }, stop = (words, at) => { told = words; show(); $(at).focus(); sayStop('Not finished yet', words); };
+    if ($('#fixmail') && !($('#fixmail').value.trim() && $('#fixpw').value)) return stop('A manager or an admin types their email and password at the top to save a correction.', '#fixmail');
+    if ($('#fixby') && !$('#fixby').value.trim()) return stop('Who is correcting it? Type your name at the top.', '#fixby');
+    if (!c.by.trim()) return stop('Who closed? Type a name at the top, then press Save closing again.', '#by');
     if (yes) { if (!okMissing && checked && missing(c, set).length) okMissing = true; else okReplace = true; }
     try {
       if (isBlank(c)) throw new Error('Nothing is typed yet.');
@@ -276,7 +278,7 @@ async function draw(date = today(), fixing = false, quiet = false) {   // quiet:
       const r = await saveClose({ date: c.date, by: c.by, v: noSafe(c.v), buys: c.buys, notes: c.notes, laptop, fix: fix ? { by: $('#fixby')?.value, email: $('#fixmail')?.value, password: $('#fixpw')?.value, why: $('#why').value } : null }); c.savedAt = r.at; c.changed = !fix && edits !== n;
       settle(); const x = scrollX, y = scrollY; await draw(date); scrollTo(x, y); now.checked?.();
       sayDone(fix ? 'Correction' : 'Closing', left.length ? `Left blank: ${left.map(m => m.what).join(', ')}. You can still fill these in and save again.` : 'Everything is filled in. It\'s in the app.'); return;
-    } catch (x) { if (x.signedOut) return signIn(x.message); told = `Not saved. ${x.message}`; if (x.offline) soon(); }
+    } catch (x) { if (x.signedOut) return signIn(x.message); told = `Not saved. ${x.message}`; sayStop('Not saved', x.message); if (x.offline) soon(); }
     b.disabled = false; calm(); show();
   };
 }

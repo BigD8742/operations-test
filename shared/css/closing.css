@@ -44,6 +44,7 @@ td:has(.ro), textarea.ro { background: #fff !important; } td:has([data-slip][rea
   .notes { break-inside: avoid; } #papernotes { display: block; min-height: 60px; padding: 8px; font-style: normal; white-space: pre-wrap; overflow-wrap: anywhere; }
 }
 #done { position: fixed; inset: auto 0 126px; z-index: 5; width: max-content; max-width: min(640px, 92vw); margin: 0 auto; padding: 14px 24px; border: 3px solid #1e7e45; border-radius: 8px; background: var(--green); color: #0f3d20; box-shadow: 0 6px 22px #0004; text-align: center; } #done b { display: block; font-size: 22px; } #done span { display: block; margin-top: 4px; font-size: 16px; }
+#done.stop { border-color: #b9560b; background: #ffe3c2; color: #5a2a05; }
 @media print { #done { display: none; } }
 /* Signing in, once per laptop */
 .signin { width: 380px; margin: 40px auto; padding: 24px; border: 1px solid var(--grid); background: #fff; } .signin h1 { margin: 0 0 8px; font-size: 22px; } .signin .field { display: block; margin-top: 14px; font-weight: 600; } .signin input { display: block; width: 100%; height: 40px; margin-top: 4px; padding: 0 10px; border: 1px solid var(--grid); background: var(--yellow); font: inherit; }

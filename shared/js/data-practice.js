@@ -1,6 +1,6 @@
 // Practice mode: made-up numbers, saved in this browser alone. The same functions as data-live.js, which talks to the shared database.
-import { plusMonths, dayOf } from './ui.js?v=63';
-import { clean, safeBoxes, tidyClose } from './cash.js?v=63';
+import { plusMonths, dayOf } from './ui.js?v=64';
+import { clean, safeBoxes, tidyClose } from './cash.js?v=64';
 const KEY = 'ops_practice';
 const MADE_UP = { targets: { d20: 10, d10: 10, d5: 20, d1: 50, qtrs: 4, dimes: 2, nkls: 2, pennies: 2 }, counts: [], requests: [], notices: [], events: { events: [], updated: null }, forms: [], leases: [], closes: [], slips: [], closing: {   // made-up standards; the owner types the real ones in Setup
   stations: [{ id: 1, name: 'POS 1', backup: true, standard: { 5000: 1, 2000: 5, 1000: 5, 500: 5, 100: 20 } }, { id: 2, name: 'POS 2', standard: { 5000: 1, 2000: 10, 1000: 5, 500: 10, 100: 30 } }, { id: 3, name: 'POS 3', standard: { 5000: 1, 2000: 10, 1000: 5, 500: 10, 100: 30 } }],

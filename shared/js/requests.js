@@ -1,8 +1,8 @@
 // Requests: supplies and maintenance in one place. Everyone sees what was already asked for.
-import { $, esc, start, screenNo, day } from './ui.js?v=63';
-import { me, getItems, getRequests, saveRequest } from './data.js?v=63';
-import { upkeep } from './upkeep.js?v=63';
-import { orderList, itemList, waiting } from './supplies.js?v=63';
+import { $, esc, start, screenNo, day } from './ui.js?v=64';
+import { me, getItems, getRequests, saveRequest } from './data.js?v=64';
+import { upkeep } from './upkeep.js?v=64';
+import { orderList, itemList, waiting } from './supplies.js?v=64';
 
 const KINDS = {
   supply: { name: 'Supplies', add: 'Ask for a supply', send: 'Send request', steps: ['Needed', 'Ordered', 'Received'], what: 'What do we need?', extra: ['amount', 'How many?'] },
