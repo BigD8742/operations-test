@@ -1,18 +1,19 @@
 // SE Operations app. With the shared database: Home, Print a form, cash count, closings and their settings. The rest works in practice mode only so far.
-import { $, esc, start, keepFresh, screenNo, goDown, savedNote, unsavedNote } from './ui.js?v=64';
-import { requests, openRequests } from './requests.js?v=64';
-import { showUpkeep } from './upkeep.js?v=64';
-import { leases, showLeases } from './leases.js?v=64';
-import { closings, lastClosing, standards } from './close.js?v=64';
-import { board, showNotices } from './notices.js?v=64';
-import { itemList } from './supplies.js?v=64';
-import { events, nextEvent } from './events.js?v=64';
-import { SHEET, formList, formSetup } from './forms.js?v=64';
-import { contacts } from './contacts.js?v=64';
-import { MONEY, cents, clean, estimate, compare, dollars, totalOf, whole } from './cash.js?v=64';
-import { signInForm } from './signin.js?v=64';
-import { levels } from './levels.js?v=64';
-import { PRACTICE, place, session, me, getCash, saveCount, saveTargets, markBankRun, clearCount } from './data.js?v=64';
+import { $, esc, start, keepFresh, screenNo, goDown, savedNote, unsavedNote } from './ui.js?v=65';
+import { requests, openRequests } from './requests.js?v=65';
+import { showUpkeep } from './upkeep.js?v=65';
+import { leases, showLeases } from './leases.js?v=65';
+import { closings, lastClosing, standards } from './close.js?v=65';
+import { board, showNotices } from './notices.js?v=65';
+import { itemList } from './supplies.js?v=65';
+import { events, nextEvent } from './events.js?v=65';
+import { SHEET, formList, formSetup } from './forms.js?v=65';
+import { contacts } from './contacts.js?v=65';
+import { MONEY, cents, clean, estimate, compare, dollars, totalOf, whole } from './cash.js?v=65';
+import { signInForm } from './signin.js?v=65';
+import { levels } from './levels.js?v=65';
+import { backups, backupDue } from './backup.js?v=65';
+import { PRACTICE, place, session, me, getCash, saveCount, saveTargets, markBankRun, clearCount } from './data.js?v=65';
 const CASH = '<span class="ic gold" aria-hidden="true"><svg viewBox="0 0 32 32"><rect x="3" y="8" width="26" height="16" rx="2"/><circle cx="16" cy="16" r="4"/><path d="M7.500 16h.01M24.500 16h.01"/></svg></span>';
 const PHONE = '<span class="ic coral" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M9 4l5 7-3 3c1.500 3 4 5.500 7 7l3-3 7 5c-1 4-4 5-6 5C12 28 4 20 4 10c0-2 1-5 5-6z"/></svg></span>';
 const TOOL = '<span class="ic plum" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M20 5a7 7 0 0 0-8 9L4 22a4 4 0 0 0 6 6l8-8a7 7 0 0 0 9-8l-4 4-5-1-1-5z"/></svg></span>';
@@ -21,7 +22,7 @@ const PIN = '<span class="ic red" aria-hidden="true"><svg viewBox="0 0 32 32"><p
 const GEAR = '<span class="ic grey" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M4 9h13M25 9h3M4 23h3M15 23h13"/><circle cx="21" cy="9" r="4"/><circle cx="11" cy="23" r="4"/></svg></span>';
 
 function home() {
-  start('SE Operations', `<img class="logo" src="logo.png" alt="Style Encore"><div id="notices"></div><div id="upkeep"></div><div id="leases"></div><div id="bank"></div><div class="rows">
+  start('SE Operations', `<img class="logo" src="logo.png" alt="Style Encore"><div id="backupdue"></div><div id="notices"></div><div id="upkeep"></div><div id="leases"></div><div id="bank"></div><div class="rows">
     <button type="button" id="cash">${CASH}<span><b>Cash count</b><small id="counted">Count the safe, plan the bank trip</small></span></button>
 ${me.admin ? `      <button type="button" id="closing">${CASH}<span><b>Closings</b><small id="closed">Saved on the store laptop</small></span></button>` : ''}
       ${PRACTICE ? `<button type="button" id="requests">${TOOL}<span><b>Requests</b><small id="waiting">Supplies, maintenance, upkeep</small></span></button>
@@ -29,8 +30,8 @@ ${me.admin ? `      <button type="button" id="closing">${CASH}<span><b>Closings<
       <button type="button" id="board">${PIN}<span><b>Notice board</b><small>Post or read notices</small></span></button>
       <button type="button" id="contacts">${PHONE}<span><b>Contacts</b><small>Emergency, owners, repairs, suppliers</small></span></button>` : ''}
     <button type="button" id="forms">${SHEET}<span><b>Print a form</b><small>Blank store forms, always the newest</small></span></button>
-    ${(PRACTICE ? me.manager : me.admin) ? `<button type="button" id="setup">${GEAR}<span><b>Setup</b><small>${!PRACTICE ? 'Targets, managers, laptops' : me.admin ? 'Supplies, people, calendar, forms, targets' : 'Supply list, calendar and forms'}</small></span></button>` : ''}</div>${PRACTICE ? '' : `<p class="muted who">Signed in as ${esc(me.name)} <button type="button" id="out">Sign out</button></p>`}`);
-  const box = $('#bank'), small = $('#counted'), closed = $('#closed'), look = () => Promise.all([bankCard(box, small), closed && lastClosing().then(t => { if (t) closed.textContent = t; })]);
+    ${(PRACTICE ? me.manager : me.admin) ? `<button type="button" id="setup">${GEAR}<span><b>Setup</b><small>${!PRACTICE ? 'Targets, managers, laptops, backups' : me.admin ? 'Supplies, people, calendar, forms, targets' : 'Supply list, calendar and forms'}</small></span></button>` : ''}</div>${PRACTICE ? '' : `<p class="muted who">Signed in as ${esc(me.name)} <button type="button" id="out">Sign out</button></p>`}`);
+  const box = $('#bank'), small = $('#counted'), closed = $('#closed'), look = () => Promise.all([bankCard(box, small), closed && lastClosing().then(t => { if (t) closed.textContent = t; }), !PRACTICE && me.admin && backupDue($('#backupdue'), home)]);
   look(); keepFresh(look); $('#cash').onclick = () => cashHome(); if (closed) $('#closing').onclick = () => closings(home);
   if (!PRACTICE) $('#out').onclick = async () => { draft.set(null); await session.signOut(); signIn(); };
   if (PRACTICE) {
@@ -51,7 +52,7 @@ function setup() {
     ['Lease details', 'Renewal dates and terms, admins only', () => leases(setup)], ['Register standards', 'How many of each bill every register holds', () => standards(setup)],
     ['Safe cash targets', 'How many of each bill the safe should hold', () => targetForm(setup, total => savedNote(`The safe should hold ${total}.`))]].filter((x, i) => me.admin || [0, 2, 3].includes(i))
     : [['Managers and laptops', 'Who is a manager, which laptops can close', () => levels(setup)], ['Register standards', 'How many of each bill every register holds', () => standards(setup)],
-      ['Safe cash targets', 'How many of each bill the safe should hold', () => targetForm(setup, total => savedNote(`The safe should hold ${total}.`))]];
+      ['Safe cash targets', 'How many of each bill the safe should hold', () => targetForm(setup, total => savedNote(`The safe should hold ${total}.`))], ['Backups', 'Save a copy of everything, or put one back', () => backups(setup)]];
   start('Setup', `<p class="muted">${!PRACTICE ? 'For admins only. Changes count from now on.' : me.admin ? 'Managers see only the supply list, the calendar and the forms here.' : 'Changes show up for everyone.'}</p><div class="rows">${all.map(([name, about], i) => `<button type="button" data-set="${i}"><span><b>${name}</b><small>${about}</small></span></button>`).join('')}</div>`, home);
   document.querySelectorAll('[data-set]').forEach(b => { b.onclick = all[b.dataset.set][2]; });
 }

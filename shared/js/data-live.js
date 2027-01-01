@@ -1,7 +1,7 @@
 // The shared database. Same functions as data-practice.js, so the screens don't know the difference.
 // Who may do what, names, times and keeping earlier versions are all decided in the database (supabase/ops-01…), never here.
-import { supabaseApi } from './api.js?v=64';
-import { clean, safeBoxes, tidyClose } from './cash.js?v=64';
+import { supabaseApi } from './api.js?v=65';
+import { clean, safeBoxes, tidyClose } from './cash.js?v=65';
 const cfg = window.OPS_CONFIG ?? {}, sheet = location.pathname.includes('/closing/');
 // The closing page has its own sign-in, so a person signed in to the app on a store laptop doesn't become the laptop, or the other way round
 const api = supabaseApi(cfg, `ops-${sheet ? 'closing-' : ''}session-${cfg.env}`), run = api.run;
@@ -68,6 +68,12 @@ export async function saveSafe({ by, v, auto = false, laptop = '' }) {
   const c = await run('ops_save_safe', { p_by: by ?? '', p_counts: counts, p_auto: auto, p_laptop: laptop, p_key: mark('safe', [by, counts, auto]) }, { last: true }); delete sent.safe;
   return c ? { by: c.by, at: c.at, done: c.done } : { by: '', at: '', done: true };
 }
+
+// Backups (ops-02)
+export const lastBackup = () => run('ops_last_backup');
+export const makeBackup = () => run('ops_make_backup');
+export const backupSaved = (takenAt, closings) => run('ops_backup_saved', { p_taken_at: takenAt, p_closings: closings });
+export const loadBackup = file => run('ops_load_backup', { p_file: file });
 
 export const getLevels = () => run('ops_levels');
 export const setManager = (id, on) => run('ops_set_manager', { p_staff: id, p_on: on });
