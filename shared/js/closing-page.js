@@ -1,9 +1,9 @@
 // The store laptop's closing page, on its own link (/closing/), laid out like the closing spreadsheet. Saving sends the day to the app, where managers and admins read it.
 // Unfinished work stays on the laptop. All math is closing() in cash.js.
-import { esc, today, full } from './ui.js?v=69';
-import { signInForm, eye, wireEye } from './signin.js?v=69';
-import { PRACTICE, place, session, me, getClosing, saveClose, undoClose, savedClose, closers, closeDays, closeFor, slipFor, saveSlip, safeFor, saveSafe } from './data.js?v=69';
-import { addUp, closing, closeBoxes, dollars, missing, opening, typedOk, whole } from './cash.js?v=69';
+import { esc, today, full } from './ui.js?v=70';
+import { signInForm, eye, wireEye } from './signin.js?v=70';
+import { PRACTICE, place, session, me, getClosing, saveClose, undoClose, savedClose, closers, closeDays, closeFor, slipFor, saveSlip, safeFor, saveSafe } from './data.js?v=70';
+import { addUp, closing, closeBoxes, dollars, missing, opening, typedOk, whole } from './cash.js?v=70';
 
 const KEY = place('ops_close_drafts'), SLIP = place('ops_slip_draft'), KIND = PRACTICE ? 'practice' : window.OPS_CONFIG.env === 'live' ? '' : 'test', LINES = 40, $ = s => document.querySelector(s), all = s => [...document.querySelectorAll(s)];
 const blank = date => ({ date, by: '', v: {}, buys: [], notes: '', savedAt: null, done: true, changed: false });

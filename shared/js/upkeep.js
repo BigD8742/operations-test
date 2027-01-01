@@ -1,7 +1,7 @@
 // Regular upkeep: jobs that come back, like light bulbs and the HVAC service. What was done and when, and when it is due again.
 // Everyone can log a job or set its date; managers and admins decide which jobs are on the list and how often.
-import { $, esc, start, screenNo, today, full, reach } from './ui.js?v=69';
-import { me, getUpkeep, saveUpkeep, logUpkeep, dateUpkeep, unlogUpkeep, getPeople } from './data.js?v=69';
+import { $, esc, start, screenNo, today, full, reach } from './ui.js?v=70';
+import { me, getUpkeep, saveUpkeep, logUpkeep, dateUpkeep, unlogUpkeep, getPeople } from './data.js?v=70';
 
 const OFTEN = [[1, 'Every month'], [2, 'Every 2 months'], [3, 'Every 3 months'], [4, 'Every 4 months'], [6, 'Every 6 months'], [12, 'Once a year'], [0, 'No set time']];
 const often = n => OFTEN.find(([m]) => m === n)?.[1] ?? `Every ${n} months`;

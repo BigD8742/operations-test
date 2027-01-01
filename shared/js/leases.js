@@ -1,7 +1,7 @@
 // Lease details, for admins only: when each lease ends, the last day to give renewal notice, and what was agreed.
 // The database must refuse everyone else; not showing the button is not enough.
-import { $, esc, start, screenNo, today, full, reach } from './ui.js?v=69';
-import { me, getLeases, saveLease } from './data.js?v=69';
+import { $, esc, start, screenNo, today, full, reach } from './ui.js?v=70';
+import { me, getLeases, saveLease } from './data.js?v=70';
 
 const AHEAD = 190;   // days before the deadline that the reminder starts
 const deadline = l => l.notice || l.end || '';
