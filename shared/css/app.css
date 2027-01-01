@@ -160,3 +160,6 @@ button.notice { display: block; width: 100%; border-width: 0 0 0 6px; border-col
 #top:has(#back) { position: sticky; top: 0; z-index: 4; } html:has(#back) { scroll-padding-top: 84px; }
 /* Light or dark, at the bottom of Home */
 .look { margin: 30px 0 0; } .look legend { color: var(--muted); font-size: 15px; }
+/* A month of closings */
+.months { margin: 0 0 14px; } .big.space { margin-bottom: 12px; } .big.space span { font-weight: 600; } .note.space { margin: 12px 0; }
+.days .link { min-height: 40px; margin: 0; padding: 0 4px; white-space: nowrap; text-decoration: underline; } .days th:first-child { text-align: left; } .days .none td { color: var(--muted); } .days .none td + td { text-align: left; } .days .sub td { padding-top: 0; text-align: left; } .days tr:has(+ .sub) td { border-bottom: 0; }

@@ -50,3 +50,9 @@ export function goDown(inputs, save) {
 // Saving targets keeps the screen open and says so; Back is the person's own choice. Typing after that says it isn't saved yet.
 export const savedNote = words => { $('#ask').innerHTML = `<p class="note good" role="status">✓ Saved ${new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}. ${words}</p>`; $('#ask').scrollIntoView({ block: 'center' }); };
 export const unsavedNote = () => { $('#ask').innerHTML = '<p class="note ask" role="status">Not saved yet. Press Save.</p>'; };
+export const apple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+// The Share sheet on an iPhone, a normal download elsewhere. false: they closed the Share sheet.
+export async function handOver(file) {
+  if (apple() && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return true; } catch (e) { if (e.name === 'AbortError') return false; throw new Error('The file did not open. Please try again.'); } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); return true;
+}

@@ -1,7 +1,8 @@
 // Closings in the app: read only. They are typed on the store laptop's own page (/closing/, closing-page.js). Admins only, and nobody changes a count here (owner, 2026-12-31). The top is for the bank run.
-import { $, esc, start, keepFresh, screenNo, full, today, goDown, savedNote, unsavedNote } from './ui.js?v=71';
-import { getCash, closeDays, getCloses, getClosing, saveStandards } from './data.js?v=71';
-import { MONEY, wasCounted, bankRun, closing, totalOf, dollars, missing, opening, whole } from './cash.js?v=71';
+import { $, esc, start, keepFresh, screenNo, full, today, goDown, savedNote, unsavedNote } from './ui.js?v=72';
+import { getCash, closeDays, getCloses, getClosing, saveStandards } from './data.js?v=72';
+import { month } from './month.js?v=72';
+import { MONEY, wasCounted, bankRun, closing, totalOf, dollars, missing, opening, whole } from './cash.js?v=72';
 
 const bill = b => `$${b / 100}`, clock = at => new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 export async function lastClosing() { const [c] = await closeDays(); return c ? `Last: ${full(c.date)}, ${c.done === false ? 'not finished' : c.by}` : ''; }
@@ -31,10 +32,11 @@ export async function closings(back, had = [], quiet = false) {   // quiet: look
   const at = quiet ? screenNo : start('Closings', '<p class="muted">Loading…</p>', back), [got, { counts }] = await Promise.all([getCloses(had.at(-1)?.date), getCash()]), list = [...had, ...got];
   if (at !== screenNo) return;
   const open = quiet ? [...document.querySelectorAll('#bank details[open]')].map(d => d.id) : [];
-  $('#main').innerHTML = `${forTheBank(list.find(c => bankRun(c).stations.length && (c.date < today() || [c, ...c.earlier].some(x => x.done !== false))), counts.find(c => !c.cleared), counts.find(c => !c.cleared && c.done !== false))}<h2>Every closing</h2>${list.length ? `<div class="rows">${list.map((c, i) => { const r = closing(c, c.set); return `<button type="button" data-close="${i}"><span><b>${full(c.date)}</b><small>${esc(c.by || 'No name')}, ${clock(c.at)}<br>Drawers ${dollars(r.drawers)} · buys ${dollars(r.buys.total)}${c.notes ? '<br>Has comments' : ''}${c.fixed ? '<br>Corrected' : ''}</small>${c.done === false ? '<em class="tag bad">Not finished</em>' : missing(c, c.set).length ? '<em class="tag bad">Not complete</em>' : ''}</span></button>`; }).join('')}</div>` : '<p class="note ask">No closing saved yet.</p>'}${got.length === BATCH ? '<button type="button" class="plain" id="older">Show earlier days</button>' : ''}
+  $('#main').innerHTML = `${forTheBank(list.find(c => bankRun(c).stations.length && (c.date < today() || [c, ...c.earlier].some(x => x.done !== false))), counts.find(c => !c.cleared), counts.find(c => !c.cleared && c.done !== false))}<h2>Every closing</h2><button type="button" class="plain months" id="month">A whole month, and Excel</button>${list.length ? `<div class="rows">${list.map((c, i) => { const r = closing(c, c.set); return `<button type="button" data-close="${i}"><span><b>${full(c.date)}</b><small>${esc(c.by || 'No name')}, ${clock(c.at)}<br>Drawers ${dollars(r.drawers)} · buys ${dollars(r.buys.total)}${c.notes ? '<br>Has comments' : ''}${c.fixed ? '<br>Corrected' : ''}</small>${c.done === false ? '<em class="tag bad">Not finished</em>' : missing(c, c.set).length ? '<em class="tag bad">Not complete</em>' : ''}</span></button>`; }).join('')}</div>` : '<p class="note ask">No closing saved yet.</p>'}${got.length === BATCH ? '<button type="button" class="plain" id="older">Show earlier days</button>' : ''}
     <p class="muted">Only to look at. Closings are typed and changed on the store laptop, on their own page: <a href="closing/" target="_blank" rel="noopener">open the laptop page</a>. It has only the closing count, not the rest of the app.</p>`;
   open.forEach(id => { const d = document.getElementById(id); if (d) d.open = true; });
   if (!had.length) keepFresh(() => closings(back, [], true));
+  $('#month').onclick = () => month(() => closings(back), one);
   if ($('#older')) $('#older').onclick = () => closings(back, list);
   document.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => one(list[b.dataset.close], () => closings(back)); });
 }

@@ -1,14 +1,13 @@
 // Backups, for admins (setup file ops-02). Works like Backstock Manager's: the free Supabase plan keeps none, so an admin saves one.
 // Putting one back takes a step in Supabase on purpose.
-import { $, esc, start, screenNo, today, dayOf } from './ui.js?v=71';
-import { place, me, lastBackup, makeBackup, backupSaved, loadBackup } from './data.js?v=71';
+import { $, esc, start, screenNo, today, dayOf, apple, handOver } from './ui.js?v=72';
+import { place, me, lastBackup, makeBackup, backupSaved, loadBackup } from './data.js?v=72';
 const DUE = 3, ASK = 5, ENV = window.OPS_CONFIG?.env;   // a button on Home after 3 days, a pop-up after 5, as in Backstock Manager
 const plural = (n, word) => `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
 const daysSince = at => Math.round((Date.parse(today()) - Date.parse(dayOf(at))) / 864e5), ago = at => { const n = daysSince(at); return n < 1 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`; };
 const dayTime = at => new Date(at).toLocaleString('en-US', { month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 const closings = b => b.tables.ops_days.filter(d => d.kind === 'close' && !d.doc?.cleared).length;
 const holds = b => `${plural(closings(b), 'closing')}, ${plural(b.tables.ops_counts.length, 'safe count')}`;
-const apple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const problem = e => { if (e.signedOut) throw e; const words = e.status === 404 ? 'Backups are not set up in the database yet. Run setup file ops-02 in Supabase first.' : e.message; $('#ask').innerHTML = `<p class="note" role="alert">${esc(words)}</p>`; $('#ask').scrollIntoView({ block: 'center' }); };
 
 // Only a reminder: without a signal, or before the setup file is run, it stays quiet
@@ -28,11 +27,6 @@ function popup(last, home) {
     <button type="button" class="go" id="popgo">Back up now</button><button type="button" class="act" id="poplater">Not now</button>`;
   const end = go => { if (!d.isConnected) return; d.remove(); if (go) backups(home); else localStorage.setItem(KEY, now); };   // at once: the browser's own close signal can come late
   document.body.append(d); d.onclose = () => end(false); d.querySelector('#popgo').onclick = () => end(true); d.querySelector('#poplater').onclick = () => end(false); d.showModal();
-}
-// The Share sheet on an iPhone, a normal download elsewhere. false: they closed the Share sheet.
-async function handOver(file) {
-  if (apple() && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return true; } catch (e) { if (e.name === 'AbortError') return false; throw new Error('The file did not open. Please try again.'); } }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); return true;
 }
 const busy = async (b, job) => { const at = screenNo; $('#ask').innerHTML = ''; b.disabled = true; try { await job(at); } catch (e) { if (e.signedOut) throw e; if (at === screenNo) problem(e); } finally { b.disabled = false; } };
 

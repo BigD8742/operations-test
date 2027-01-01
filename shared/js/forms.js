@@ -1,7 +1,7 @@
 // Print a form: the forms that came with the app, and the PDFs managers and admins put in.
-import { $, esc, start, screenNo, day, dayOf, today, full } from './ui.js?v=71';
-import { datedPdf } from './dated-pdf.js?v=71';
-import { me, getForms, saveForm, getFormFile } from './data.js?v=71';
+import { $, esc, start, screenNo, day, dayOf, today, full } from './ui.js?v=72';
+import { datedPdf } from './dated-pdf.js?v=72';
+import { me, getForms, saveForm, getFormFile } from './data.js?v=72';
 export const SHEET = '<span class="ic" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M7 3h13l5 5v21H7z"/><path d="M20 3v5h5M11 14h10M11 19h10M11 24h6"/></svg></span>';
 
 // The list, the names and the pages come from the forms' own page, fetched fresh each time, so a new form shows up by itself

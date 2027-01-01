@@ -60,6 +60,12 @@ export function closing(c, set) {
     trade: bought ? trades / bought : null
   };
 }
+// A month: every closing with its sums, oldest first, and the month's totals. Drawers and inventory are never added up over days; the last day's are the ones that count.
+export function monthSum(list) {
+  const rows = [...list].sort((a, b) => a.date.localeCompare(b.date)).map(c => ({ c, r: { ...closing(c, c.set), sales: cents(c.v.sales), newCents: cents(c.v.newAmt), usedCents: cents(c.v.usedAmt) } }));
+  const trades = sum(rows, x => whole(x.c.v.trades)), bought = sum(rows, x => whole(x.c.v.bought));
+  return { rows, sales: sum(rows, x => x.r.sales), buys: sum(rows, x => x.r.buys.total), trades, bought, trade: bought ? trades / bought : null };
+}
 // What a finished day still needs (owner, 2026-12-31): every register that isn't a backup, buys, sales, inventory, daily metrics. Never the safe. A typed 0 counts as filled in.
 // "boxes" are the ones to point at.
 export function missing(c, set) {
