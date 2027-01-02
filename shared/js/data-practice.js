@@ -1,8 +1,8 @@
 // Practice mode: made-up numbers, saved in this browser alone. The same functions as data-live.js, which talks to the shared database.
-import { plusMonths, dayOf } from './ui.js?v=73';
-import { clean, safeBoxes, tidyClose } from './cash.js?v=73';
+import { plusMonths, dayOf } from './ui.js?v=74';
+import { clean, safeBoxes, tidyClose } from './cash.js?v=74';
 const KEY = 'ops_practice';
-const MADE_UP = { targets: { d20: 10, d10: 10, d5: 20, d1: 50, qtrs: 4, dimes: 2, nkls: 2, pennies: 2 }, counts: [], requests: [], notices: [], events: { events: [], updated: null }, forms: [], leases: [], closes: [], slips: [], closing: {   // made-up standards; the owner types the real ones in Setup
+const MADE_UP = { targets: { d20: 10, d10: 10, d5: 20, d1: 50, qtrs: 4, dimes: 2, nkls: 2, pennies: 2 }, counts: [], requests: [], notices: [], events: { events: [], updated: null }, forms: [], leases: [], closes: [], slips: [], locks: [], closing: {   // made-up standards; the owner types the real ones in Setup
   stations: [{ id: 1, name: 'POS 1', backup: true, standard: { 5000: 1, 2000: 5, 1000: 5, 500: 5, 100: 20 } }, { id: 2, name: 'POS 2', standard: { 5000: 1, 2000: 10, 1000: 5, 500: 10, 100: 30 } }, { id: 3, name: 'POS 3', standard: { 5000: 1, 2000: 10, 1000: 5, 500: 10, 100: 30 } }],
   bills: [5000, 2000, 1000, 500, 100], safe: [10000, 5000, 2000, 1000, 500, 100],
   coins: [{ name: 'Quarters', cents: 25, roll: 1000 }, { name: 'Dimes', cents: 10, roll: 500 }, { name: 'Nickels', cents: 5, roll: 200 }, { name: 'Pennies', cents: 1, roll: 50 }] }, upkeep: [
@@ -213,7 +213,7 @@ export async function saveClose({ date, by, v, buys, notes = '', auto = false, b
   if (!auto && !by?.trim()) throw new Error('Type who closed.');
   const { typed, lines } = tidyClose(v, buys, auto);
   if (!Object.keys(typed).length && !lines.length && !notes.trim()) throw new Error('Nothing is typed yet.');
-  const d = read(), old = d.closes.find(x => x.date === date), { earlier = [], ...last } = old ?? {};
+  const d = read(), old = d.closes.find(x => x.date === date), { earlier = [], ...last } = old ?? {}; notLocked(d, date);
   if (auto && old && !old.cleared && old.at !== base) return { conflict: { by: old.by, at: old.at } };
   const same = old && !old.cleared && !isDone(old) && old.laptop === laptop && fresh(old.at);
   const now = { date, by: (by ?? '').trim(), at: new Date().toISOString(), v: typed, buys: lines, notes: notes.trim(), set: fix && old ? old.set : d.closing, ...(fix ? { fixed: { by: fix.by.trim(), why: (fix.why ?? '').trim(), at: new Date().toISOString() } } : {}), done: !auto, laptop, earlier: !old ? [] : same ? earlier : [last, ...earlier] };
@@ -222,8 +222,30 @@ export async function saveClose({ date, by, v, buys, notes = '', auto = false, b
 }
 // Undo changes, or Start over, after an automatic save: back to the last finished version, or to an empty day. What was typed stays among the earlier versions.
 export async function undoClose(date) {
-  const d = read(), old = d.closes.find(x => x.date === date); if (!old || old.cleared || isDone(old)) return;
+  const d = read(), old = d.closes.find(x => x.date === date); if (!old || old.cleared || isDone(old)) return; notLocked(d, date);
   const { earlier, ...last } = old, i = earlier.findIndex(isDone);
   const now = i >= 0 ? { ...earlier[i], earlier: [last, ...earlier.filter((_, n) => n !== i)] } : { ...last, v: {}, buys: [], notes: '', cleared: true, at: new Date().toISOString(), earlier: [last, ...earlier] };
   d.closes = [...d.closes.filter(x => x.date !== date), now]; write(d);
+}
+// Locking a month that is over: none of its closings can be saved, corrected or undone. In practice mode every admin plays the one person who can unlock.
+const lockOf = (d, ym) => d.locks.find(l => l.month === ym && !l.opened), monthName = ym => new Date(`${ym}-01T12:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+const notLocked = (d, date) => { if (lockOf(d, date.slice(0, 7))) throw new Error(`${monthName(date.slice(0, 7))} is locked. Its closings can't be changed.`); };
+// The safe count that goes with a month end: the last finished one of the last closing's day, or else the first one after it, before another day is closed
+const monthSafe = (d, ym) => {
+  const days = liveCloses(d).map(c => c.date).sort(), last = days.filter(x => x.startsWith(ym)).at(-1), upto = days.find(x => x > last), good = d.counts.filter(c => !c.cleared && isDone(c)); if (!last) return null;
+  return good.filter(c => dayOf(c.at) === last).at(-1) ?? good.find(c => dayOf(c.at) > last && (!upto || dayOf(c.at) <= upto)) ?? null;
+};
+export async function lockedMonths() { return read().locks.filter(l => !l.opened).map(l => l.month).sort().reverse(); }
+export async function monthEnd(ym) {
+  if (!me.admin) throw new Error('Only an admin can see the month end.');
+  const d = read(), l = lockOf(d, ym); return { lock: l ? { at: l.at, by: l.by } : null, safe: l ? l.safe : monthSafe(d, ym), may: true, who: me.name, before: d.locks.filter(x => x.month === ym && x.opened).reverse().map(({ at, by, opened, openedBy, why }) => ({ at, by, opened, openedBy, why })) };
+}
+export async function lockMonth(ym) {
+  if (!me.admin) throw new Error('Only an admin can lock a month.'); if (ym >= dayOf(new Date()).slice(0, 7)) throw new Error('A month can be locked once it is over.');
+  const d = read(); if (!liveCloses(d).some(c => c.date.startsWith(ym))) throw new Error('There is no closing in that month.');
+  if (!lockOf(d, ym)) { d.locks.push({ month: ym, at: new Date().toISOString(), by: me.name, safe: monthSafe(d, ym) }); write(d); } return monthEnd(ym);
+}
+export async function unlockMonth(ym, why) {
+  if (!me.admin) throw new Error('Only an admin can unlock a month.'); if (!why?.trim()) throw new Error('Type why it has to be unlocked.');
+  const d = read(), l = lockOf(d, ym); if (l) { Object.assign(l, { opened: new Date().toISOString(), openedBy: me.name, why: why.trim() }); write(d); } return monthEnd(ym);
 }

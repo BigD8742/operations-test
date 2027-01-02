@@ -1,8 +1,8 @@
 // Closings in the app: read only. They are typed on the store laptop's own page (/closing/, closing-page.js). Admins only, and nobody changes a count here (owner, 2026-12-31). The top is for the bank run.
-import { $, esc, start, keepFresh, screenNo, full, today, goDown, savedNote, unsavedNote } from './ui.js?v=73';
-import { getCash, closeDays, getCloses, getClosing, saveStandards } from './data.js?v=73';
-import { month } from './month.js?v=73';
-import { MONEY, wasCounted, bankRun, closing, totalOf, dollars, missing, opening, whole } from './cash.js?v=73';
+import { $, esc, start, keepFresh, screenNo, full, today, goDown, savedNote, unsavedNote } from './ui.js?v=74';
+import { getCash, closeDays, getCloses, getClosing, saveStandards } from './data.js?v=74';
+import { month } from './month.js?v=74';
+import { MONEY, wasCounted, bankRun, closing, totalOf, dollars, missing, opening, whole } from './cash.js?v=74';
 
 const bill = b => `$${b / 100}`, clock = at => new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 export async function lastClosing() { const [c] = await closeDays(); return c ? `Last: ${full(c.date)}, ${c.done === false ? 'not finished' : c.by}` : ''; }

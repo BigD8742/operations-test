@@ -1,7 +1,7 @@
 // The shared database. Same functions as data-practice.js, so the screens don't know the difference.
 // Who may do what, names, times and keeping earlier versions are all decided in the database (supabase/ops-01…), never here.
-import { supabaseApi } from './api.js?v=73';
-import { clean, safeBoxes, tidyClose } from './cash.js?v=73';
+import { supabaseApi } from './api.js?v=74';
+import { clean, safeBoxes, tidyClose } from './cash.js?v=74';
 const cfg = window.OPS_CONFIG ?? {}, sheet = location.pathname.includes('/closing/');
 // The closing page has its own sign-in, so a person signed in to the app on a store laptop doesn't become the laptop, or the other way round
 const api = supabaseApi(cfg, `ops-${sheet ? 'closing-' : ''}session-${cfg.env}`), run = api.run;
@@ -68,6 +68,13 @@ export async function saveSafe({ by, v, auto = false, laptop = '' }) {
   const c = await run('ops_save_safe', { p_by: by ?? '', p_counts: counts, p_auto: auto, p_laptop: laptop, p_key: mark('safe', [by, counts, auto]) }, { last: true }); delete sent.safe;
   return c ? { by: c.by, at: c.at, done: c.done } : { by: '', at: '', done: true };
 }
+
+// Locking a month (ops-05). Before that setup file is run there is no lock: the laptops go on as before, and the month page says what is missing.
+let noLock = false; const unlessMissing = (f, none) => f.catch(e => { if (e.status !== 404) throw e; noLock = true; return none; });
+export const lockedMonths = async () => (noLock ? [] : unlessMissing(run('ops_locked_months'), []));
+export const monthEnd = ym => unlessMissing(run('ops_month', { p_month: `${ym}-01` }), null);
+export const lockMonth = ym => run('ops_lock_month', { p_month: `${ym}-01` });
+export const unlockMonth = (ym, why) => run('ops_unlock_month', { p_month: `${ym}-01`, p_why: why });
 
 // Backups (ops-02)
 export const lastBackup = () => run('ops_last_backup');

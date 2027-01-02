@@ -1,6 +1,6 @@
 // Admins choose the managers and add the store laptops. Staff and admins themselves come from Backstock Manager's staff list.
-import { $, esc, start, screenNo } from './ui.js?v=73';
-import { getLevels, setManager, setLaptop } from './data.js?v=73';
+import { $, esc, start, screenNo } from './ui.js?v=74';
+import { getLevels, setManager, setLaptop } from './data.js?v=74';
 export async function levels(back, said = '') {
   const at = start('Managers and laptops', '<p class="muted">Loading…</p>', back), { staff, laptops } = await getLevels();
   if (at !== screenNo) return;

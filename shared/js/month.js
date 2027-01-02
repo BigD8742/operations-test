@@ -1,9 +1,10 @@
 // A whole month of closings on one page, and the same month as an Excel file with a tab for each day, laid out like the closing spreadsheet (admins only, inside Closings).
-// It only reads. All sums come from cash.js; the formulas in the file are the spreadsheet's own, so it goes on working in Excel.
-import { $, esc, start, screenNo, today, full, handOver } from './ui.js?v=73';
-import { PRACTICE, getCloses } from './data.js?v=73';
-import { closing, dollars, missing, monthSum, opening, whole } from './cash.js?v=73';
-import { workbook, XLSX } from './xlsx.js?v=73';
+// It never changes a closing. A month that is over can be locked here, and unlocked by one person only. All sums come from cash.js; the formulas in the file are the spreadsheet's own, so it goes on working in Excel.
+import { $, esc, start, screenNo, today, full, handOver } from './ui.js?v=74';
+import { PRACTICE, getCloses, monthEnd, lockMonth, unlockMonth } from './data.js?v=74';
+import { closing, dollars, missing, monthSum, opening, totalOf, whole } from './cash.js?v=74';
+import { workbook, XLSX } from './xlsx.js?v=74';
+import { monthPdf } from './month-pdf.js?v=74';
 
 const KIND = PRACTICE ? 'PRACTICE ' : window.OPS_CONFIG.env === 'live' ? '' : 'TEST ';
 const first = (ym, n) => { const [y, m] = ym.split('-').map(Number), d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`; };
@@ -13,7 +14,7 @@ const state = c => (c.done === false ? 'Not finished' : missing(c, c.set).length
 
 // open(closing, back) shows one day
 export async function month(back, open, ym = today().slice(0, 7)) {
-  const at = start(title(ym), '<p class="muted">Loading…</p>', back), list = (await getCloses(first(ym, 1))).filter(c => c.date.startsWith(ym));
+  const at = start(title(ym), '<p class="muted">Loading…</p>', back), [all, end] = await Promise.all([getCloses(first(ym, 1)), monthEnd(ym)]), list = all.filter(c => c.date.startsWith(ym));
   if (at !== screenNo) return;
   const m = monthSum(list), now = today(), days = daysOf(ym).filter(d => d <= now), open_ = m.rows.filter(({ c }) => state(c)), last = m.rows.at(-1), over = ym < now.slice(0, 7);
   const line = ({ c, r }) => `<tr><td><button type="button" class="link" data-day="${c.date}">${day(c.date)}</button></td><td>${c.v.sales ? dollars(r.sales) : '—'}</td><td>${dollars(r.buys.total)}</td><td>${dollars(r.drawers)}</td></tr>${state(c) ? `<tr class="sub"><td colspan="4"><em class="tag bad">${state(c)}</em></td></tr>` : ''}`;
@@ -23,16 +24,47 @@ export async function month(back, open, ym = today().slice(0, 7)) {
     ${open_.length ? `<p class="note ask space">${open_.length === 1 ? '1 day is' : `${open_.length} days are`} not finished or not complete, so these totals may change.</p>` : ''}
     <h2>${over ? 'For the books' : 'So far, for the books'}</h2><p class="muted">From the last closing, ${full(last.c.date)}${state(last.c) ? `: ${state(last.c).toLowerCase()}` : ''}. The safe is not in the drawers' total.</p>
     <table class="money"><tbody><tr><td>Cash in the drawers</td><td>${dollars(last.r.drawers)}</td></tr><tr><td>New inventory</td><td>${last.c.v.newAmt ? dollars(last.r.newCents) : 'Not typed'}</td></tr><tr><td>Used inventory</td><td>${last.c.v.usedAmt ? dollars(last.r.usedCents) : 'Not typed'}</td></tr></tbody></table>
-    <button type="button" class="go" id="excel">Get it in Excel</button><div id="ask"></div><p class="muted">A tab for each day, like the closing spreadsheet, and a summary in front. It is a copy: changing it changes nothing here.</p>
+    ${over ? lockPart(ym, end, m, days) : ''}<h2>Excel</h2><button type="button" class="${over ? 'plain' : 'go'}" id="excel">Get it in Excel</button><div id="ask"></div><p class="muted">A tab for each day, like the closing spreadsheet, and a summary in front. It is a copy: changing it changes nothing here.</p>
     <h2>Day by day</h2><table class="money all days"><thead><tr><th>Day</th><th>Sales</th><th>Buys</th><th>Drawers</th></tr></thead><tbody>${days.map(d => { const x = m.rows.find(r => r.c.date === d); return x ? line(x) : `<tr class="none"><td>${day(d)}</td><td colspan="3">${d === now ? 'Not closed yet' : 'No closing'}</td></tr>`; }).join('')}</tbody></table>` : '<p class="note ask space">No closing saved in this month.</p>'}`;
   $('#prev').onclick = () => month(back, open, first(ym, -1).slice(0, 7)); $('#next').onclick = () => month(back, open, first(ym, 1).slice(0, 7));
   document.querySelectorAll('[data-day]').forEach(b => { b.onclick = () => open(list.find(c => c.date === b.dataset.day), () => month(back, open, ym)); });
+  // Locking asks once more; unlocking asks why
+  const redo = said => month(back, open, ym).then(() => { if (said && $('#locksay')) { $('#locksay').innerHTML = `<p class="note good" role="status">✓ ${said}</p>`; $('#monthend').scrollIntoView(); } });
+  const tell = e => { if (e.signedOut) throw e; if (at === screenNo) $('#locksay').innerHTML = `<p class="note" role="alert">${esc(e.message)}</p>`; };
+  if ($('#pdf')) $('#pdf').onclick = async () => {
+    try { const name = `${KIND}Month end ${title(ym)}.pdf`, file = new File([monthPdf({ title: title(ym), kind: KIND, m, end, days: daysOf(ym), state })], name, { type: 'application/pdf' }); if (await handOver(file) && at === screenNo) $('#locksay').innerHTML = `<p class="note good" role="status">✓ The PDF is ready: ${esc(name)}</p>`; } catch (e) { tell(e); }
+  };
+  if ($('#lock')) $('#lock').onclick = () => { $('#lock').hidden = true; $('#sure').hidden = false; $('#sure').scrollIntoView({ block: 'center' }); };
+  if ($('#nolock')) $('#nolock').onclick = () => { $('#lock').hidden = false; $('#sure').hidden = true; };
+  if ($('#yeslock')) $('#yeslock').onclick = async e => { e.target.disabled = true; try { await lockMonth(ym); await redo(`${title(ym)} is locked.`); } catch (x) { e.target.disabled = false; tell(x); } };
+  if ($('#unlock')) $('#unlock').onsubmit = async e => { e.preventDefault(); const b = $('#unlock button'); b.disabled = true; try { await unlockMonth(ym, $('#why').value); await redo(`${title(ym)} is unlocked. Lock it again when it is corrected.`); } catch (x) { b.disabled = false; tell(x); } };
   if ($('#excel')) $('#excel').onclick = async () => {
     const b = $('#excel'); b.disabled = true; $('#ask').innerHTML = '';
     const say = (words, good) => { if (at === screenNo) $('#ask').innerHTML = `<p class="note ${good ? 'good' : ''}" role="status">${words}</p>`; };
     try { const name = `${KIND}Closings ${title(ym)}.xlsx`; if (await handOver(new File([monthBook(ym, list)], name, { type: XLSX }))) say(`✓ The file is ready: ${esc(name)}`, true); }
     catch (e) { say(esc(e.message)); } finally { b.disabled = false; }
   };
+}
+
+// Month end: lock it, and the one page for the books. end is null until setup file 5 is run.
+const clock = at => new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+// Days of one month in few words: "Wed 2, Fri 4 to Wed 30"
+const runs = list => {
+  const word = d => `${new Date(`${d}T12:00`).toLocaleDateString('en-US', { weekday: 'short' })} ${Number(d.slice(8))}`, groups = [];
+  list.forEach(d => { const g = groups.at(-1); if (g && Number(d.slice(8)) === Number(g.at(-1).slice(8)) + 1) g.push(d); else groups.push([d]); });
+  return groups.map(g => (g.length > 2 ? `${word(g[0])} to ${word(g.at(-1))}` : g.map(word).join(', '))).join(', ');
+};
+function lockPart(ym, end, m, days) {
+  const lock = end?.lock, names = runs, unfinished = m.rows.filter(({ c }) => c.done === false).map(x => x.c.date), blank = m.rows.filter(({ c }) => c.done !== false && state(c)).map(x => x.c.date), none = days.filter(d => !m.rows.some(r => r.c.date === d));
+  const check = lock || !end ? [] : [...(unfinished.length ? [`Not finished: ${names(unfinished)}`] : []), ...(blank.length ? [`Something left blank: ${names(blank)}`] : []), ...(none.length ? [`No closing, fine if the store was closed: ${names(none)}`] : []), ...(end.safe ? [] : ['No safe count at the month end. Count the safe first, then lock.'])];
+  const safe = end ? `<p class="muted">${end.safe ? `Safe: ${dollars(totalOf(end.safe.counts))}, counted ${clock(end.safe.at)} by ${esc(end.safe.by || 'no name')}.` : lock ? 'Locked without a safe count.' : ''}</p>` : '';
+  return `<section id="monthend"><h2>Month end</h2>${lock ? `<p class="note good">Locked ${clock(lock.at)} by ${esc(lock.by)}. Its closings can't be changed.</p>` : ''}${safe}
+    ${check.length ? `<div class="note ask"><b>Before you lock it</b><ul>${check.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+    <button type="button" class="go" id="pdf">Month-end PDF</button><p class="muted">One page for the books: these numbers, the last day's count and every day.${lock ? '' : ' Until the month is locked it says NOT LOCKED.'}</p>
+    ${!end ? '<p class="muted">Locking a month needs setup file ops-05 in Supabase.</p>' : lock ? (end.may ? `<details><summary>Unlock this month</summary><form id="unlock"><label class="field">Why does it have to change?<input id="why" maxlength="200" autocomplete="off"></label><button class="plain">Unlock</button></form></details>` : `<p class="muted">${end.who ? `Only ${esc(end.who)} can unlock it.` : 'Nobody is chosen yet who can unlock it.'}</p>`)
+      : `<button type="button" class="plain" id="lock">Lock ${title(ym)}</button><div id="sure" class="panel" hidden><p><b>Lock ${title(ym)}?</b> Nobody can change its closings after this.${end.may ? '' : end.who ? ` Only ${esc(end.who)} can unlock it.` : ' Nobody is chosen yet who can unlock it.'}</p><div class="acts"><button type="button" class="act" id="nolock">Not now</button><button type="button" class="act strong" id="yeslock">${check.length ? 'Lock anyway' : 'Yes, lock it'}</button></div></div>`}
+    <div id="locksay"></div>
+    ${end?.before.length ? `<details><summary>Locked before (${end.before.length})</summary>${end.before.map(b => `<p class="muted">Locked ${clock(b.at)} by ${esc(b.by)}. Unlocked ${clock(b.opened)} by ${esc(b.openedBy)}: ${esc(b.why)}</p>`).join('')}</details>` : ''}</section>`;
 }
 
 // ---- The Excel file ----

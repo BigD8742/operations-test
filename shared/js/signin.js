@@ -1,6 +1,6 @@
 // The sign-in form, for the app and for the closing page
-import { esc } from './ui.js?v=73';
-import { session } from './data.js?v=73';
+import { esc } from './ui.js?v=74';
+import { session } from './data.js?v=74';
 // The eye in a password box, as in Backstock Manager: shows or hides what was typed. Starts hidden, and hides again on submit.
 export const eye = '<button type="button" class="eye" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16s5-9 13-9 13 9 13 9-5 9-13 9S3 16 3 16z"/><circle cx="16" cy="16" r="4"/><path class="slash" d="M6 27L26 5"/></svg></button>';
 export function wireEye(input) {
